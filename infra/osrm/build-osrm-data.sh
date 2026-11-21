@@ -1,69 +1,82 @@
 #!/usr/bin/env bash
-# Gera o grafo OSRM do município de Cravinhos/SP a partir do OSM.
+# Gera o grafo OSRM de Cravinhos/SP a partir do OSM.
+#
+# Fonte PRIMÁRIA: docs/artefatos/osm-cidade.xml (XML da API 0.6 do OSM já
+# versionado no repo — ver docs/mapa-cravinhos.md). Geofabrik NÃO tem extract
+# de SP (só Brasil ~2GB) e ghcr.io/osmium está bloqueado na rede do dev-workstation;
+# osrm-extract da imagem oficial (Docker Hub) lê .osm XML direto.
+#
+# Cobertura: bbox da sede urbana (-47.770,-21.375,-47.690,-21.305). Rotas
+# para destinos fora desse box não resolvem — para o município inteiro,
+# regenere o XML com o bbox completo (docs/mapa-cravinhos.md) ou use
+# --completo (baixa o Brasil, ~2GB, lento).
 #
 # Uso:
-#   bash infra/osrm/build-osrm-data.sh          # executa tudo (download + build)
-#   bash infra/osrm/build-osrm-data.sh --check  # só valida pré-requisitos (read-only)
+#   bash infra/osrm/build-osrm-data.sh             # cidade (default)
+#   bash infra/osrm/build-osrm-data.sh --check     # só valida pré-requisitos
+#   bash infra/osrm/build-osrm-data.sh --completo  # Brasil inteiro (~2GB)
 #
-# Passos: [1/4] baixa sao-paulo-latest.osm.pbf (Geofabrik)
-#         [2/4] extrai o polígono do município (osmium via docker)
-#         [3/4] osrm-extract + osrm-contract (docker osrm-backend)
-#         [4/4] instrui a subir o compose com --profile routing
+# Passos: [1/3] fonte (XML do repo OU download Geofabrik com --completo)
+#         [2/3] osrm-extract + osrm-contract (CH — algoritmo do compose)
+#         [3/3] como subir
 #
 # Exit codes: 0 ok · 1 pré-requisito ausente · 2 falha de passo
 set -euo pipefail
 
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 DATA_DIR="${REPO_ROOT}/infra/osrm/data"
-POLY="${REPO_ROOT}/docs/artefatos/poly.json"
-GEOFABRIK="https://download.geofabrik.de/south-america/brazil/sudeste/sao-paulo-latest.osm.pbf"
+XML_CIDADE="${REPO_ROOT}/docs/artefatos/osm-cidade.xml"
+OSRM_IMG="osrm/osrm-backend:v5.25.0"
 
-# --- modo read-only (--check): valida sem baixar/criar nada -----------
-if [[ "${1:-}" == "--check" ]]; then
+MODO="${1:-}"
+
+# --- modo read-only (--check): valida sem criar/baixar nada ----------------
+if [[ "$MODO" == "--check" ]]; then
   fail=0
   command -v docker >/dev/null || { echo "FALTA: docker"; fail=1; }
-  [[ -f "$POLY" ]] || { echo "FALTA: $POLY"; fail=1; }
-  curl -sI --max-time 10 "$GEOFABRIK" | head -1 | grep -q 200 \
-    || echo "AVISO: Geofabrik não respondeu ao HEAD (rede?)"
-  if [[ $fail -eq 1 ]]; then exit 1; fi
-  echo "check OK: docker disponível, polígono presente."
+  [[ -f "$XML_CIDADE" ]] || { echo "FALTA: $XML_CIDADE"; fail=1; }
+  docker image inspect "$OSRM_IMG" >/dev/null 2>&1 \
+    || echo "AVISO: imagem $OSRM_IMG não local (docker pull será necessário)"
+  [[ $fail -eq 1 ]] && exit 1
+  echo "check OK: docker disponível, XML da cidade presente."
   [[ -f "$DATA_DIR/cravinhos.osrm" ]] \
-    && echo "grafo já existe em $DATA_DIR/cravinhos.osrm" \
+    && echo "grafo já existe: $DATA_DIR/cravinhos.osrm" \
     || echo "grafo ainda não construído"
   exit 0
 fi
 
-# --- pré-requisitos ----------------------------------------------------
-[[ -f "$POLY" ]] || { echo "ERRO: polígono ausente: $POLY" >&2; exit 1; }
+# --- pré-requisitos ---------------------------------------------------------
 command -v docker >/dev/null || { echo "ERRO: docker necessário" >&2; exit 1; }
 mkdir -p "$DATA_DIR"
 
-echo "PLANO:"
-echo "  [1/4] download ${GEOFABRIK##*/} (Geofabrik, ~100-300MB)"
-echo "  [2/4] extract do município pelo polígono (osmium dockerizado)"
-echo "  [3/4] osrm-extract + osrm-contract (car profile)"
-echo "  [4/4] como usar: compose --profile routing"
-
-PBF="$DATA_DIR/sao-paulo-latest.osm.pbf"
-echo "[1/4] baixando Geofabrik SP..."
-if [[ -f "$PBF" ]]; then
-  echo "      já existe, pulando download: $PBF"
+if [[ "$MODO" == "--completo" ]]; then
+  echo "PLANO (--completo):"
+  echo "  [1/3] download brazil-latest.osm.pbf (Geofabrik, ~2GB)"
+  echo "  [2/3] osrm-extract + osrm-contract"
+  echo "  [3/3] como subir"
+  PBF="$DATA_DIR/brazil-latest.osm.pbf"
+  if [[ ! -f "$PBF" ]]; then
+    curl -fL --retry 3 -o "$PBF" \
+      "https://download.geofabrik.de/south-america/brazil/brazil-latest.osm.pbf" \
+      || { echo "ERRO no download Geofabrik" >&2; exit 2; }
+  fi
+  ENTRADA="$PBF"
 else
-  curl -fL --retry 3 -o "$PBF" "$GEOFABRIK" || { echo "ERRO no download" >&2; exit 2; }
+  echo "PLANO (cidade):"
+  echo "  [1/3] fonte: $XML_CIDADE"
+  echo "  [2/3] osrm-extract + osrm-contract (CH)"
+  echo "  [3/3] como subir"
+  [[ -f "$XML_CIDADE" ]] || { echo "ERRO: $XML_CIDADE ausente (ver docs/mapa-cravinhos.md)" >&2; exit 1; }
+  cp "$XML_CIDADE" "$DATA_DIR/cravinhos.osm"
+  ENTRADA="/data/cravinhos.osm"
 fi
 
-echo "[2/4] extraindo Cravinhos pelo polígono..."
-docker run --rm -v "$DATA_DIR":/data -v "$POLY":/poly.json:ro \
-  ghcr.io/osmcode/osmium-tool:latest \
-  osmium extract -p /poly.json --overwrite -o /data/cravinhos.osm.pbf /data/sao-paulo-latest.osm.pbf \
-  || { echo "ERRO no osmium extract" >&2; exit 2; }
+echo "[2/3] osrm-extract + osrm-contract…"
+docker run --rm -v "$DATA_DIR":/data "$OSRM_IMG" osrm-extract -p /opt/car.lua "$ENTRADA" \
+  || { echo "ERRO no osrm-extract" >&2; exit 2; }
+docker run --rm -v "$DATA_DIR":/data "$OSRM_IMG" osrm-contract /data/cravinhos.osrm \
+  || { echo "ERRO no osrm-contract" >&2; exit 2; }
 
-echo "[3/4] osrm-extract + osrm-contract..."
-docker run --rm -v "$DATA_DIR":/data osrm/osrm-backend:v5.27.1 osrm-extract \
-  -p /opt/car.lua /data/cravinhos.osm.pbf || { echo "ERRO no osrm-extract" >&2; exit 2; }
-docker run --rm -v "$DATA_DIR":/data osrm/osrm-backend:v5.27.1 osrm-contract \
-  /data/cravinhos.osrm || { echo "ERRO no osrm-contract" >&2; exit 2; }
-
-echo "[4/4] pronto. Suba o roteador com:"
+echo "[3/3] pronto. Suba o roteador (algoritmo CH):"
 echo "  docker compose -f infra/docker-compose.yml --profile routing up -d"
-echo "  health: curl http://localhost:5001/route/v1/driving/-47.73,-21.34;-47.72,-21.33"
+echo "  health: curl 'http://localhost:5001/route/v1/driving/-47.7292,-21.3403;-47.7195,-21.3490?overview=false'"

@@ -23,10 +23,11 @@ services:
 
   # requer grafo gerado: bash infra/osrm/build-osrm-data.sh
   osrm:
-    image: osrm/osrm-backend:v5.27.1
+    image: osrm/osrm-backend:v5.25.0
     container_name: entregalocal-osrm
     profiles: ["routing"]
-    command: osrm-routed --algorithm mld /data/cravinhos.osrm
+    # dados preparados com osrm-contract → algoritmo CH (mld exigiria osrm-customize)
+    command: osrm-routed --algorithm ch /data/cravinhos.osrm
     ports:
       - "5001:5000"
     volumes:
