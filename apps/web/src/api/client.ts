@@ -1,0 +1,65 @@
+import type { RotaDemo } from './mock';
+import type { CriarPedidoDto, Entregador, GeocodingResultado, Pedido } from './types';
+
+/** Empresa fixa do piloto Cravinhos/SP (multi-tenant vem no auth da fase 2). */
+export const EMPRESA_DEMO_ID = '00000000-0000-4000-8000-000000000001';
+
+const API_URL = import.meta.env.VITE_API_URL ?? 'http://localhost:3000';
+
+async function request<T>(path: string, init?: RequestInit): Promise<T> {
+  let res: Response;
+  try {
+    res = await fetch(`${API_URL}${path}`, {
+      ...init,
+      headers: {
+        'Content-Type': 'application/json',
+        ...(init?.headers as Record<string, string> | undefined),
+      },
+    });
+  } catch {
+    // fetch só rejeita em erro de rede (API offline, CORS...) — normalizamos
+    // para o react-query cair no fallback mock sem stack trace no console.
+    throw new Error(`API indisponível (${API_URL}) — verifique se apps/api está no ar`);
+  }
+
+  if (!res.ok) {
+    let detalhe = `${res.status} ${res.statusText}`;
+    try {
+      const body = (await res.json()) as { message?: unknown };
+      if (typeof body.message === 'string') detalhe = body.message;
+    } catch {
+      // corpo não-JSON — mantém o status como detalhe
+    }
+    throw new Error(`Erro ${res.status} em ${path}: ${detalhe}`);
+  }
+
+  return (await res.json()) as T;
+}
+
+export const api = {
+  pedidos: {
+    /** GET /empresas/:empresaId/pedidos */
+    list: () => request<Pedido[]>(`/empresas/${EMPRESA_DEMO_ID}/pedidos`),
+    /** POST /empresas/:empresaId/pedidos */
+    create: (dto: CriarPedidoDto) =>
+      request<Pedido>(`/empresas/${EMPRESA_DEMO_ID}/pedidos`, {
+        method: 'POST',
+        body: JSON.stringify(dto),
+      }),
+  },
+  entregadores: {
+    /** GET /empresas/:empresaId/entregadores */
+    list: () => request<Entregador[]>(`/empresas/${EMPRESA_DEMO_ID}/entregadores`),
+  },
+  rotas: {
+    /** GET /empresas/:empresaId/rotas — endpoint ainda sem DTO fechado na API
+     *  (roteirização em apps/api/src/modules/roteirizacao); o front consome a
+     *  forma RotaDemo até o contrato ser versionado. */
+    list: () => request<RotaDemo[]>(`/empresas/${EMPRESA_DEMO_ID}/rotas`),
+  },
+  geocoding: {
+    /** GET /geocoding/buscar?q= — proxy Nominatim com cache de 30 dias na API */
+    buscar: (q: string) =>
+      request<GeocodingResultado[]>(`/geocoding/buscar?q=${encodeURIComponent(q)}`),
+  },
+};
