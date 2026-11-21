@@ -1,0 +1,75 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<!--= básico (preenchido pelo build via variáveis) =-->
+	<key>CFBundleDevelopmentRegion</key>
+	<string>pt_BR</string>
+	<key>CFBundleDisplayName</key>
+	<string>entregalocal</string>
+	<key>CFBundleExecutable</key>
+	<string>$(EXECUTABLE_NAME)</string>
+	<key>CFBundleIdentifier</key>
+	<string>$(PRODUCT_BUNDLE_IDENTIFIER)</string>
+	<key>CFBundleInfoDictionaryVersion</key>
+	<string>6.0</string>
+	<key>CFBundleName</key>
+	<string>$(PRODUCT_NAME)</string>
+	<key>CFBundlePackageType</key>
+	<string>APPL</string>
+	<key>CFBundleShortVersionString</key>
+	<string>0.1.0</string>
+	<key>CFBundleVersion</key>
+	<string>1</string>
+	<key>LSRequiresIPhoneOS</key>
+	<true/>
+
+	<!--= launch screen (vazio = system launch screen; sem isso o app roda letterboxed) =-->
+	<key>UILaunchScreen</key>
+	<dict/>
+
+	<!--= portrait only (app usado na mão, em rota) =-->
+	<key>UISupportedInterfaceOrientations</key>
+	<array>
+		<string>UIInterfaceOrientationPortrait</string>
+	</array>
+
+	<!--= rastreio econômico (docs/concepcao.md §5): background location + fetch =-->
+	<!--= `location` sustenta allowsBackgroundLocationUpdates (liga só na jornada;
+	     o GPS fica LIGADO apenas nos estados EM_MOVIMENTO/AO_VIVO/RESERVA — quem
+	     decide é a TrackingPolicy do shared, o iOS apenas obedece). `fetch` é
+	     declarado por paridade com o esqueleto (ainda sem uso real). =-->
+	<key>UIBackgroundModes</key>
+	<array>
+		<string>location</string>
+		<string>fetch</string>
+	</array>
+
+	<!--= permissões: textos claros (LGPD — localização é dado sensível) =-->
+	<!--= Mesma semântica das duas chaves exigidas pelo iOS para Always:
+	     WhenInUse cobre o uso em tela; Always cobre o rastreio da jornada com o
+	     app em background (GPS por estado + geofences das paradas). =-->
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>O app usa sua localização para registrar a rota das entregas e provar a entrega ao cliente.</string>
+	<key>NSLocationAlwaysAndWhenInUseUsageDescription</key>
+	<string>Durante a jornada, a localização continua sendo registrada em segundo plano (mesmo com o app minimizado) para registrar a rota das entregas e provar a entrega ao cliente. O rastreio existe só durante a jornada e você pode encerrá-lo a qualquer momento.</string>
+
+	<!--= CMMotionActivityManager: acelerômetro ~grátis decide se o GPS liga (§5 regra 1) =-->
+	<key>NSMotionUsageDescription</key>
+	<string>Usamos o movimento do aparelho para ligar o GPS apenas quando você está se deslocando — isso poupa bateria.</string>
+
+	<!--= rede em dev: API local HTTP =-->
+	<!--= Dev contra a API local (http://localhost:3000 no simulador, que compartilha
+	     a rede do Mac). NSAllowsLocalNetworking abre SÓ rede local (localhost/.local),
+	     não tráfego HTTP arbitrário — produção é HTTPS. Espelha o espírito do
+	     usesCleartextTraffic do Android, mais estreito. =-->
+	<key>NSAppTransportSecurity</key>
+	<dict>
+		<key>NSAllowsLocalNetworking</key>
+		<true/>
+	</dict>
+
+	<key>ITSAppUsesNonExemptEncryption</key>
+	<false/>
+</dict>
+</plist>

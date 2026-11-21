@@ -11,8 +11,9 @@ Decisão completa: [`../../docs/decisao-mobile-kmp.md`](../../docs/decisao-mobil
 apps/mobile/
 ├── shared/    # KMP (br.com.entregalocal.shared): TrackingPolicy ⭐, DTOs 1:1
 │              # com a API NestJS, ApiClient (Ktor). Puro e testável no host.
-├── android/   # app Kotlin + Compose (br.com.entregalocal.motoboy) — fase atual
-└── ios/       # app Swift/SwiftUI — fase 2 (ver ios/README.md)
+│              # Plugin cocoapods: gera shared.podspec + framework estático p/ iOS.
+├── android/   # app Kotlin + Compose (br.com.entregalocal.motoboy) — rastreio REAL
+└── ios/       # app Swift/SwiftUI + adapters CoreLocation/CMMotion (ios/README.md)
 ```
 
 A raiz Gradle é **este diretório** (`apps/mobile/`): `settings.gradle.kts`
@@ -53,17 +54,22 @@ locks (docs/concepcao.md §5).
 (a telemetria coleta `nivelBateria`; o número vira relatório por jornada no
 dashboard).
 
-### Estado atual do app Android (esqueleto, 0.1.0)
+### Estado atual do app Android (rastreio real)
 
-- Tela "Jornada de hoje" (dark) com a policy REAL rodando: badge de estado,
-  fila de pontos, paradas mock de Cravinhos e log dos comandos emitidos.
-- **Eventos simulados na UI** (Movimento ✓/✗, Cheguei/Saiu da parada, Ao
-  vivo 90s, Bateria 10%) — validam a policy sem hardware.
+- Tela "Jornada de hoje" (dark) observando o `TrackingBus`.
+- **Foreground service** (`FOREGROUND_SERVICE_LOCATION`) executando a policy
+  com FusedLocationProvider, GeofencingClient (~100 m por parada),
+  ActivityRecognition e bateria — upload batch 2–5 min com retry/fila.
+- Permissões runtime pedidas ao iniciar a jornada.
 
 ### Próxima fase
 
-- Foreground service real (`FOREGROUND_SERVICE_LOCATION`) com
-  FusedLocationProvider, GeofencingClient (~100 m por parada) e
-  ActivityRecognition — as permissões já estão no manifest.
-- Fila real de telemetria (SQLDelight) + upload batch 2–5 min.
+- Paradas reais via `ApiClient.rotaHoje` (hoje mock) + login do entregador.
+- Fila de telemetria persistente (SQLDelight; hoje em memória).
 - Ícones do launcher (omitidos de propósito no esqueleto).
+
+## iOS (SwiftUI)
+
+App em `ios/` consumindo o framework `shared` via CocoaPods (podspec gerado
+pelo Gradle). Compilação exige macOS — ver `ios/README.md` para os passos no
+Mac mini (`./gradlew :shared:podspec` → `pod install` → `xcodegen` → abrir).

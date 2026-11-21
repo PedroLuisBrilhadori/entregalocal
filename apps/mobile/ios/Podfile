@@ -1,0 +1,27 @@
+# CocoaPods do app iOS — liga o framework Kotlin `shared` (KMP).
+#
+# O pod `shared` é gerado pelo Gradle (plugin kotlin-native-cocoapods do
+# módulo ../shared) e aponta para ../shared/shared.podspec. ANTES do primeiro
+# `pod install`, gerar o podspec e o framework dummy:
+#
+#   cd apps/mobile && ./gradlew :shared:podspec
+#
+# O framework Kotlin é ESTÁTICO (isStatic = true no build.gradle.kts) — por
+# isso o use_frameworks! com linkage :static abaixo (padrão documentado do
+# Kotlin/CocoaPods; com linkage dinâmico o link falha).
+
+platform :ios, '16.0'
+
+target 'entregalocalMotoboy' do
+  use_frameworks! :linkage => :static
+  pod 'shared', :path => '../shared'
+end
+
+post_install do |installer|
+  # Chão de deployment uniforme (o pod `shared` já pede 16.0 no podspec).
+  installer.pods_project.targets.each do |t|
+    t.build_configurations.each do |config|
+      config.build_settings['IPHONEOS_DEPLOYMENT_TARGET'] = '16.0'
+    end
+  end
+end

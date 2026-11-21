@@ -1,0 +1,52 @@
+# XcodeGen — gera entregalocalMotoboy.xcodeproj a partir deste arquivo.
+# O projeto gerado NÃO é versionado (.gitignore): depois de qualquer edição
+# aqui, rodar `xcodegen` e em seguida `pod install` (o pod install integra o
+# pod `shared` e cria o .xcworkspace — abrir o WORKSPACE, não o .xcodeproj).
+#
+# Ciclo completo no Mac mini: ver README.md desta pasta.
+
+name: entregalocalMotoboy
+
+options:
+  bundleIdPrefix: br.com.entregalocal
+  createIntermediateGroups: true
+  deploymentTarget:
+    iOS: "16.0" # mesmo target do shared.podspec (build.gradle.kts → cocoapods)
+
+settings:
+  base:
+    SWIFT_VERSION: "5.0" # modo de linguagem Swift 5 (compila igual no Xcode 15 e 16)
+    ENABLE_PREVIEWS: YES
+    CODE_SIGN_STYLE: Automatic
+    # Assinatura: deixar vazio e selecionar o Team no Xcode (Signing & Capabilities)
+    # ou preencher DEVELOPMENT_TEAM aqui com o ID do time da Apple.
+
+targets:
+  entregalocalMotoboy:
+    type: application
+    platform: iOS
+    sources:
+      - entregalocalMotoboy
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: br.com.entregalocal.motoboy
+        PRODUCT_NAME: entregalocalMotoboy
+        # Info.plist é um arquivo de verdade (permissões/comentários legíveis);
+        # XcodeGen o exclui automaticamente das sources do build.
+        INFOPLIST_FILE: entregalocalMotoboy/Info.plist
+        GENERATE_INFOPLIST_FILE: NO
+        ENABLE_PREVIEWS: YES
+        TARGETED_DEVICE_FAMILY: "1" # iPhone (motoboy)
+        SUPPORTS_MACCATALYST: NO
+        # Portrait only — app de entrega na mão, na moto (espelha o Android).
+        # A orientação em si está no Info.plist (UISupportedInterfaceOrientations).
+
+schemes:
+  entregalocalMotoboy:
+    build:
+      targets:
+        entregalocalMotoboy: all
+    run:
+      config: Debug
+    archive:
+      config: Release
