@@ -66,6 +66,13 @@ export class Pedido {
   @Column({ type: 'timestamptz', nullable: true })
   entregarAte?: Date | null;
 
+  /**
+   * Quando o pedido fica pronto para RETIRADA na matriz (gatilho do despacho
+   * dinâmico — decisão de recarga). null = pronto assim que criado.
+   */
+  @Column({ type: 'timestamptz', nullable: true })
+  prontoEm?: Date | null;
+
   @CreateDateColumn()
   createdAt!: Date;
 }

@@ -42,6 +42,14 @@ export class Rota {
   @Column({ type: 'enum', enum: ['planejada', 'em_andamento', 'concluida'], default: 'planejada' })
   status!: RotaStatus;
 
+  /**
+   * Tempo da última parada de volta à matriz (regra: motoboy sempre
+   * retorna). Gravado no planejamento para o dashboard não precisar
+   * recomputar a matriz OSRM na listagem.
+   */
+  @Column({ type: 'smallint', nullable: true })
+  retornoMin?: number | null;
+
   @OneToMany('RotaParada', 'rota')
   paradas?: RotaParada[];
 
