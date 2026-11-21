@@ -33,3 +33,4 @@ infra/pgdata/
 # logs
 *.log
 logs/
+.~lock.*
