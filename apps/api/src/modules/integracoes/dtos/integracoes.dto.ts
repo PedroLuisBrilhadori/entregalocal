@@ -1,4 +1,4 @@
-import { IsIn, IsOptional, IsString, MaxLength } from 'class-validator';
+import { IsIn, IsNumber, IsOptional, IsString, MaxLength, Min } from 'class-validator';
 
 /** Pedido vindo de sistema parceiro (PDV/cardápio/ERP) — campos mínimos. */
 export class PedidoExternoDto {
@@ -19,6 +19,12 @@ export class PedidoExternoDto {
   @IsIn(['paid', 'to_pay'])
   /** paid = já pago online; to_pay = motoboy cobra na entrega (default) */
   cobranca?: 'paid' | 'to_pay';
+
+  /** valor a cobrar na entrega (quando o parceiro o informa) */
+  @IsNumber()
+  @Min(0)
+  @IsOptional()
+  valorCobrar?: number;
 
   @IsOptional()
   @MaxLength(500)

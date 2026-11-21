@@ -94,7 +94,9 @@ export class IntegracoesService {
       enderecoTexto: dto.enderecoTexto,
       lat,
       lon,
-      valorCobrar: dto.cobranca === 'to_pay' ? undefined : 0,
+      // R$ 0,00 no dashboard significaria "grátis" — sem valor do parceiro,
+      // o campo fica null ("—" na UI) e o comerciante preenche se quiser
+      valorCobrar: dto.valorCobrar,
       obs: dto.referenciaExterna
         ? `[ref ${dto.referenciaExterna}]${dto.obs ? ' ' + dto.obs : ''}`
         : dto.obs,
