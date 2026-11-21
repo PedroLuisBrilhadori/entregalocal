@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """Mapa de prospecção: malha viária de Cravinhos + comércios com delivery.
 
-Uso: python3 docs/poc/mapa_comercios.py
-Saída: docs/poc/mapa-comercios.png
+Uso: python3 docs/poc/mapa_comercios.py [--clean]
+  (default) → docs/poc/mapa-comercios.png  — USO INTERNO (pontos nomeados)
+  --clean   → docs/poc/mapa-cidade.png      — só a malha, para o deck/slider
 Exit: 0 ok · 1 dados de entrada ausentes.
 """
 import json
@@ -16,7 +17,8 @@ import matplotlib.pyplot as plt
 OSM = "docs/artefatos/osm-cidade.xml"
 PRINCIPAL = "docs/poc/comercios.json"
 COMPLEMENTO = "docs/poc/comercios-nominatim.json"
-SAIDA = "docs/poc/mapa-comercios.png"
+CLEAN = "--clean" in sys.argv
+SAIDA = "docs/poc/mapa-cidade.png" if CLEAN else "docs/poc/mapa-comercios.png"
 
 COR_GRUPO = {
     "comida": ("#e8590c", "Comida (restaurante, pizzaria, lanche, padaria)"),
@@ -34,26 +36,29 @@ ESTILO_VIA = {
 
 
 def main() -> int:
-    try:
-        principal = json.load(open(PRINCIPAL, encoding="utf-8"))["comercios"]
-    except FileNotFoundError:
-        print(f"falta {PRINCIPAL} — rode extract_pois.py antes", file=sys.stderr)
-        return 1
+    principal = []
+    if not CLEAN:
+        try:
+            principal = json.load(open(PRINCIPAL, encoding="utf-8"))["comercios"]
+        except FileNotFoundError:
+            print(f"falta {PRINCIPAL} — rode extract_pois.py antes", file=sys.stderr)
+            return 1
 
-    # complemento nominatim: só nomes ainda não presentes
-    vistos = {c["nome"] for c in principal}
-    try:
-        comp = json.load(open(COMPLEMENTO, encoding="utf-8"))
-    except FileNotFoundError:
-        comp = {}
-    for nome, p in comp.items():
-        if nome in vistos:
-            continue
-        principal.append({
-            "nome": nome, "lat": p["lat"], "lon": p["lon"],
-            "grupo": "comida" if p.get("tipo") in ("restaurant", "fast_food", "cafe") else "outros",
-            "categoria": p.get("tipo", ""), "telefone": None,
-        })
+    # complemento nominatim: só nomes ainda não presentes (interno; nunca no clean)
+    if not CLEAN:
+        vistos = {c["nome"] for c in principal}
+        try:
+            comp = json.load(open(COMPLEMENTO, encoding="utf-8"))
+        except FileNotFoundError:
+            comp = {}
+        for nome, p in comp.items():
+            if nome in vistos:
+                continue
+            principal.append({
+                "nome": nome, "lat": p["lat"], "lon": p["lon"],
+                "grupo": "comida" if p.get("tipo") in ("restaurant", "fast_food", "cafe") else "outros",
+                "categoria": p.get("tipo", ""), "telefone": None,
+            })
 
     root = ET.parse(OSM).getroot()
     nodes = {n.get("id"): (float(n.get("lon")), float(n.get("lat"))) for n in root.findall("node")}
@@ -75,7 +80,7 @@ def main() -> int:
     por_grupo: dict[str, list] = {}
     for c in principal:
         por_grupo.setdefault(c["grupo"], []).append(c)
-    for grupo, cor_legenda in COR_GRUPO.items():
+    for grupo, cor_legenda in (COR_GRUPO.items() if not CLEAN else []):
         itens = por_grupo.get(grupo, [])
         if not itens:
             continue
@@ -90,18 +95,23 @@ def main() -> int:
                 zorder=6,
             )
 
-    n = len(principal)
-    ax.set_title(f"Cravinhos · SP — {n} comércios mapeados ({len(por_grupo.get('comida', []))} de comida)",
-                 color="white", fontsize=15, pad=14)
-    ax.text(0.01, 0.012,
-            "Malha: 377 km · 33.281 hab (Censo 2022) · Pontos: OpenStreetMap (ODbL) — o OSM nomeia parte dos comércios; o piloto completa o cadastro real",
-            transform=ax.transAxes, color="#8a929c", fontsize=7.5)
-    leg = ax.legend(loc="upper right", fontsize=9, framealpha=0.25, facecolor="#101418", edgecolor="#3a4149")
-    for t in leg.get_texts():
-        t.set_color("white")
+    if not CLEAN:
+        n = len(principal)
+        ax.set_title(f"Cravinhos · SP — {n} comércios mapeados ({len(por_grupo.get('comida', []))} de comida)",
+                     color="white", fontsize=15, pad=14)
+        ax.text(0.01, 0.012,
+                "Malha: 377 km · 33.281 hab (Censo 2022) · Pontos: OpenStreetMap (ODbL) — o OSM nomeia parte dos comércios; o piloto completa o cadastro real",
+                transform=ax.transAxes, color="#8a929c", fontsize=7.5)
+        leg = ax.legend(loc="upper right", fontsize=9, framealpha=0.25, facecolor="#101418", edgecolor="#3a4149")
+        for t in leg.get_texts():
+            t.set_color("white")
+    else:
+        # clean (deck): só a cidade — o título e as fontes ficam no slide
+        ax.set_xticks([])
+        ax.set_yticks([])
     ax.tick_params(colors="#8a929c", labelsize=7)
     for s in ax.spines.values():
-        s.set_color("#3a4149")
+        s.set_color("#3a4149" if not CLEAN else "#101418")
     ax.set_aspect(1 / 0.925)
     lons = [p[0] for p in nodes.values()]; lats = [p[1] for p in nodes.values()]
     import statistics
@@ -110,7 +120,7 @@ def main() -> int:
     ax.set_ylim(cy - 0.040, cy + 0.040)
     fig.tight_layout()
     fig.savefig(SAIDA, facecolor=fig.get_facecolor())
-    print(f"ok: {SAIDA} ({n} comércios)")
+    print(f"ok: {SAIDA}" + (f" ({n} comércios)" if not CLEAN else " (clean)"))
     return 0
 
 

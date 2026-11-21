@@ -80,16 +80,16 @@ function rodape(slide, texto) {
 {
   const s = pres.addSlide();
   s.background = { color: BG };
-  s.addText("Cravinhos é grande pra quem entrega.", {
+  s.addText("A cidade inteira no roteador.", {
     x: M, y: 0.5, w: W - 2 * M, h: 0.8, fontSize: 36, bold: true, fontFace: F, color: TEXT, margin: 0,
   });
   // mapa à direita (quadrado 13x13 → altura 5.9)
   const mapaH = 5.9, mapaW = 5.9;
-  s.addImage({ path: "docs/poc/mapa-comercios.png", x: W - M - mapaW, y: 1.35, w: mapaW, h: mapaH, shadow: shadow() });
+  s.addImage({ path: "docs/poc/mapa-cidade.png", x: W - M - mapaW, y: 1.35, w: mapaW, h: mapaH, shadow: shadow() });
   const stats = [
     ["33.281", "habitantes (Censo 2022)"],
     ["377 km", "de ruas mapeadas — roteamos essa malha, rua por rua"],
-    ["14+", "comércios já mapeados no piloto — padarias, pizzarias, mercados"],
+    ["80 ms", "para achar a ordem ótima das entregas — a cidade inteira roteada, rua por rua"],
   ];
   stats.forEach(([n, l], i) => {
     const y = 1.5 + i * 1.75;
