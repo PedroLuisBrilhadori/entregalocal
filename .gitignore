@@ -1,0 +1,35 @@
+# deps
+node_modules/
+.pnpm-store/
+
+# builds
+dist/
+build/
+*.tsbuildinfo
+
+# env
+.env
+.env.local
+.env.*.local
+
+# gradle / kotlin (apps/mobile KMP)
+.gradle/
+.kotlin/
+local.properties
+
+# testes
+coverage/
+
+# dados locais volumosos (gerados por scripts do infra/)
+infra/osrm/data/
+infra/pgdata/
+
+# IDE / SO
+.vscode/
+.idea/
+*.swp
+.DS_Store
+
+# logs
+*.log
+logs/

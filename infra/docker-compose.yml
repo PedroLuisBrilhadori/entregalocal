@@ -1,0 +1,33 @@
+# infra entregalocal — Postgres/PostGIS + OSRM (grafo de Cravinhos)
+# uso: docker compose -f infra/docker-compose.yml up -d
+#      docker compose -f infra/docker-compose.yml --profile routing up -d  (OSRM)
+services:
+  db:
+    image: postgis/postgis:17-3.5-alpine
+    container_name: entregalocal-db
+    environment:
+      POSTGRES_USER: entregalocal
+      POSTGRES_PASSWORD: entregalocal
+      POSTGRES_DB: entregalocal
+    ports:
+      - "5436:5432"
+    volumes:
+      # bind mount: volumes nomeados falham com xattr btrfs.compression no
+      # btrfs do dev-workstation (docker tenta setar xattr na criação do volume)
+      - ./pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U entregalocal"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  # requer grafo gerado: bash infra/osrm/build-osrm-data.sh
+  osrm:
+    image: osrm/osrm-backend:v5.27.1
+    container_name: entregalocal-osrm
+    profiles: ["routing"]
+    command: osrm-routed --algorithm mld /data/cravinhos.osrm
+    ports:
+      - "5001:5000"
+    volumes:
+      - ./osrm/data:/data

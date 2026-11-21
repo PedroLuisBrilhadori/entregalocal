@@ -1,0 +1,14 @@
+{
+  "name": "entregalocal",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Plataforma de entregas locais (piloto Cravinhos/SP)",
+  "scripts": {
+    "docker:up": "docker compose -f infra/docker-compose.yml up -d",
+    "docker:down": "docker compose -f infra/docker-compose.yml down",
+    "osrm:build": "bash infra/osrm/build-osrm-data.sh",
+    "dev:api": "pnpm --filter entregalocal-api dev",
+    "dev:web": "pnpm --filter entregalocal-web dev",
+    "build": "pnpm -r build"
+  }
+}
