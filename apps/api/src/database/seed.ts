@@ -1,0 +1,90 @@
+/**
+ * Seed de demo: empresa com id FIXO (o dashboard web aponta para ele),
+ * dois entregadores e cinco pedidos com coordenadas reais de Cravinhos.
+ * Roda fora do Nest (tsx src/database/seed.ts) — idempotente.
+ */
+import 'reflect-metadata';
+import dataSource from '../data-source';
+import { Empresa } from './entities/empresa.entity';
+import { Entregador } from './entities/entregador.entity';
+import { Pedido } from './entities/pedido.entity';
+
+/** UUID v4 canônico (version/variant válidos p/ @IsUUID) com sufixo 1 = demo */
+export const EMPRESA_DEMO_ID = '00000000-0000-4000-8000-000000000001';
+
+async function main() {
+  await dataSource.initialize();
+  const empresas = dataSource.getRepository(Empresa);
+  const entregadores = dataSource.getRepository(Entregador);
+  const pedidos = dataSource.getRepository(Pedido);
+
+  const empresa = await empresas.findOneBy({ id: EMPRESA_DEMO_ID });
+  if (empresa) {
+    console.log('seed: empresa demo já existe — nada a fazer');
+    await dataSource.destroy();
+    return;
+  }
+
+  await empresas.save(
+    empresas.create({
+      id: EMPRESA_DEMO_ID,
+      nome: 'Padaria Pão Quente (demo)',
+      slug: 'pao-quente',
+      telefone: '(16) 99123-4567',
+      lat: -21.3403,
+      lon: -47.7292,
+    }),
+  );
+
+  const tiao = await entregadores.save(
+    entregadores.create({
+      empresaId: EMPRESA_DEMO_ID,
+      nome: 'Tião',
+      telefone: '(16) 99888-1111',
+      veiculo: 'moto',
+      consentimentoLocalizacao: true,
+      consentidoEm: new Date(),
+    }),
+  );
+  await entregadores.save(
+    entregadores.create({
+      empresaId: EMPRESA_DEMO_ID,
+      nome: 'Marlene',
+      telefone: '(16) 99777-2222',
+      veiculo: 'bicicleta',
+      consentimentoLocalizacao: false,
+    }),
+  );
+  void tiao;
+
+  // coordenadas dentro da mancha urbana de Cravinhos (docs/mapa-cravinhos.md)
+  const demos: Array<[string, string, string, number, number, number]> = [
+    ['Dona Alzira', '(16) 99111-0001', 'Rua Cravinhos, 120 - Centro', -21.3365, -47.7256, 18.5],
+    ['Seu Bento', '(16) 99111-0002', 'Av. dos Trabalhadores, 455', -21.3482, -47.734, 24],
+    ['Cida Mercearia', '(16) 99111-0003', 'Rua das Palmeiras, 88 - Jd. Primavera', -21.3389, -47.7417, 32.9],
+    ['Doutor Rafael', '(16) 99111-0004', 'Rua Santo Antônio, 300', -21.349, -47.7195, 15],
+    ['Sônia', '(16) 99111-0005', 'Rua Bela Vista, 12 - Vila Operária', -21.3332, -47.735, 21.4],
+  ];
+  for (const [nome, fone, end, lat, lon, valor] of demos) {
+    await pedidos.save(
+      pedidos.create({
+        empresaId: EMPRESA_DEMO_ID,
+        clienteNome: nome,
+        clienteTelefone: fone,
+        enderecoTexto: end,
+        lat,
+        lon,
+        valorCobrar: String(valor),
+        status: 'criado',
+      }),
+    );
+  }
+
+  console.log('seed: empresa demo, 2 entregadores e 5 pedidos criados');
+  await dataSource.destroy();
+}
+
+main().catch((e) => {
+  console.error(e);
+  process.exit(1);
+});
