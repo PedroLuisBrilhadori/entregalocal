@@ -19,5 +19,6 @@ import { SequenciamentoService } from './sequenciamento.service';
   ],
   controllers: [RoteirizacaoController, RotasDaEmpresaController],
   providers: [RoteirizacaoService, SequenciamentoService],
+  exports: [SequenciamentoService], // usado pelo módulo de despacho
 })
 export class RoteirizacaoModule {}

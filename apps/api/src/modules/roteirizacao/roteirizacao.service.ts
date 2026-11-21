@@ -1,4 +1,9 @@
-import { BadRequestException, Injectable, Logger } from '@nestjs/common';
+import {
+  BadRequestException,
+  Injectable,
+  Logger,
+  NotFoundException,
+} from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { In, Repository } from 'typeorm';
 import { Entregador } from '../../database/entities/entregador.entity';
@@ -163,6 +168,42 @@ export class RoteirizacaoService {
   }
 
   /**
+   * Exclui a rota e devolve os pedidos das paradas p/ 'criado', sem
+   * entregador — reposição p/ o planejamento (dados de teste acumulados
+   * etc.). Update DIRETO no repo (não passa por avancarStatus, que exige a
+   * sequência do ciclo de vida): aqui o efeito final é o que importa, e
+   * repetir a chamada não muda nada (404 na segunda).
+   */
+  async excluir(id: string): Promise<{
+    id: string;
+    excluida: boolean;
+    pedidosRevertidos: number;
+  }> {
+    const rota = await this.rotas.findOne({
+      where: { id },
+      relations: { paradas: true },
+    });
+    if (!rota) {
+      throw new NotFoundException(`rota ${id} não encontrada`);
+    }
+
+    const pedidoIds = (rota.paradas ?? []).map((p) => p.pedidoId);
+    if (pedidoIds.length > 0) {
+      await this.pedidosRepo.update(
+        { id: In(pedidoIds) },
+        { status: 'criado', entregadorId: null, rotaId: null },
+      );
+    }
+    await this.paradas.delete({ rotaId: rota.id });
+    await this.rotas.delete(rota.id);
+
+    this.logger.log(
+      `rota ${rota.id} excluída — ${pedidoIds.length} pedido(s) de volta p/ 'criado'`,
+    );
+    return { id, excluida: true, pedidosRevertidos: pedidoIds.length };
+  }
+
+  /**
    * Pedidos da empresa COM coordenadas — os demais são ignorados com warn
    * (ids de outra empresa, inexistentes ou sem geocode).
    */
@@ -246,6 +287,13 @@ export class RoteirizacaoService {
     }
     await this.paradas.save(paradas);
 
+    // regra do negócio: a jornada termina de volta à matriz — a duração
+    // total (o que o comerciante vê) inclui a perna final
+    const retornoSeg =
+      paradas.length > 0 ? input.matriz[input.sequencia[input.sequencia.length - 1]][0] : 0;
+    rota.retornoMin = Math.round(retornoSeg / 60);
+    await this.rotas.save(rota);
+
     const daRota = paradas.map((p) => input.pedidos.find((x) => x.id === p.pedidoId)!);
     for (const p of daRota) {
       await this.pedidos.avancarStatus(p.id, 'atribuido', {
@@ -256,7 +304,7 @@ export class RoteirizacaoService {
     return {
       rotaId: rota.id,
       ordem: paradas.map((x) => x.pedidoId),
-      duracaoMin: Math.round(t / 60),
+      duracaoMin: Math.round((t + retornoSeg) / 60),
     };
   }
 }

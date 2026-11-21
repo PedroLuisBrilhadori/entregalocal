@@ -1,4 +1,4 @@
-import { Body, Controller, HttpCode, Post } from '@nestjs/common';
+import { Body, Controller, Delete, HttpCode, Param, ParseUUIDPipe, Post } from '@nestjs/common';
 import { RoteirizacaoService } from './roteirizacao.service';
 import { PlanejarRotaDto } from './dtos/planejar-rota.dto';
 import { PlanejarLoteDto } from './dtos/planejar-lote.dto';
@@ -31,5 +31,11 @@ export class RoteirizacaoController {
       origem: { lat: dto.origemLat, lon: dto.origemLon },
       estrategia: dto.estrategia,
     });
+  }
+
+  /** exclui a rota — pedidos das paradas voltam p/ 'criado' (reposição) */
+  @Delete(':id')
+  excluir(@Param('id', ParseUUIDPipe) id: string) {
+    return this.service.excluir(id);
   }
 }

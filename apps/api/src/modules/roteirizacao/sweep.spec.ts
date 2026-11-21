@@ -120,7 +120,7 @@ describe('sequenciarSetor', () => {
     });
   });
 
-  it('sequência começa na origem e a duração é a soma das pernas', () => {
+  it('sequência começa na origem e a duração inclui o retorno à matriz', () => {
     const matriz = matrizSintetica();
     const { sequencia, duracaoSeg } = sequenciarSetor(matriz, [1, 2, 3]);
     expect(sequencia[0]).toBe(0);
@@ -129,6 +129,8 @@ describe('sequenciarSetor', () => {
     for (let i = 1; i < sequencia.length; i++) {
       soma += matriz[sequencia[i - 1]][sequencia[i]];
     }
+    // regra do negócio: jornada termina de volta na origem
+    soma += matriz[sequencia[sequencia.length - 1]][0];
     expect(duracaoSeg).toBe(soma);
   });
 });

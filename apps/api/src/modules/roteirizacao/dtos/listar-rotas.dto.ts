@@ -29,8 +29,10 @@ export class RotaDto {
   entregadorId!: string;
   entregadorNome!: string;
   paradas!: RotaParadaDto[];
-  /** maior ETA das paradas (0 se a rota não tem paradas) */
+  /** maior ETA das paradas + retorno à matriz (jornada completa) */
   duracaoEstimadaMin!: number;
+  /** só a perna final: última parada → matriz */
+  retornoMin!: number | null;
 }
 
 export function toRotaDto(r: Rota): RotaDto {
@@ -54,6 +56,9 @@ export function toRotaDto(r: Rota): RotaDto {
     entregadorId: r.entregadorId,
     entregadorNome: r.entregador?.nome ?? '',
     paradas,
-    duracaoEstimadaMin: paradas.reduce((m, p) => Math.max(m, p.etaMin ?? 0), 0),
+    duracaoEstimadaMin:
+      paradas.reduce((m, p) => Math.max(m, p.etaMin ?? 0), 0) +
+      (r.retornoMin ?? 0),
+    retornoMin: r.retornoMin ?? null,
   };
 }

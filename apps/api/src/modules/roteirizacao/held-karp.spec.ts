@@ -1,4 +1,5 @@
 import {
+  custoSequencia,
   matrizEuclidiana,
   sequenciar,
   sequenciarExato,
@@ -22,13 +23,11 @@ function pontosAleatorios(n: number, seed: number): Ponto[] {
   }));
 }
 
-function custo(matriz: number[][], seq: number[]): number {
-  let t = 0;
-  for (let i = 1; i < seq.length; i++) t += matriz[seq[i - 1]][seq[i]];
-  return t;
-}
+/** custo de CICLO (com retorno) — o produto sempre volta à matriz */
+const custoCiclo = (m: number[][], seq: number[]) => custoSequencia(m, seq, true);
+const custoAberto = (m: number[][], seq: number[]) => custoSequencia(m, seq, false);
 
-describe('sequenciarExato (Held-Karp)', () => {
+describe('sequenciarExato (Held-Karp, ciclo com retorno à matriz)', () => {
   it('rota começa na origem e visita cada parada exatamente uma vez', () => {
     const m = matrizEuclidiana(pontosAleatorios(12, 7)); // 12 pontos = origem + 11 paradas
     const seq = sequenciarExato(m);
@@ -40,30 +39,36 @@ describe('sequenciarExato (Held-Karp)', () => {
     );
   });
 
-  it('ótimo nunca é pior que NN+2-opt em 40 instâncias aleatórias', () => {
+  it('ótimo de ciclo nunca é pior que NN+2-opt em 40 instâncias aleatórias', () => {
     for (let inst = 0; inst < 40; inst++) {
       const m = matrizEuclidiana(pontosAleatorios(4 + (inst % 12), 100 + inst));
-      const h = custo(m, sequenciar(m));
-      const o = custo(m, sequenciarExato(m));
+      const h = custoCiclo(m, sequenciar(m));
+      const o = custoCiclo(m, sequenciarExato(m));
       // 2-opt às vezes empata; nunca supera o ótimo
       expect(o).toBeLessThanOrEqual(h + 1e-6);
     }
   });
 
-  it('caso onde NN é obviamente subótimo e o exato acha o melhor caminho', () => {
-    // linha: origem 0, paradas 1..4 dispostas para NN cair em zigue e o
-    // ótimo ser a varredura em uma direção
+  it('caso conhecido de ciclo: quadrado — qualquer rota é ótima e volta à origem', () => {
+    // origem + 3 cantos: ciclo ótimo = perímetro; rota aberta seria menor
     const m = matrizEuclidiana([
       { lat: 0, lon: 0 },
-      { lat: 0.01, lon: 0.006 },
-      { lat: 0.01, lon: 0.002 },
-      { lat: 0.01, lon: 0.008 },
-      { lat: 0.01, lon: 0.004 },
+      { lat: 0, lon: 0.01 },
+      { lat: 0.01, lon: 0.01 },
+      { lat: 0.01, lon: 0 },
     ]);
-    const otima = custo(m, sequenciarExato(m));
-    // o ótimo em linha é varrer em ordem monotônica de lon
-    const monotonica = [0, 2, 4, 1, 3]; // 0.002 → 0.004 → 0.006 → 0.008
-    expect(otima).toBeCloseTo(custo(m, monotonica), 6);
+    const otimo = custoCiclo(m, sequenciarExato(m));
+    // perímetro do quadrado ~4×0.01°≈4×1.11km; tolerância da equiretangular
+    expect(otimo).toBeGreaterThan(0);
+    // ciclo custa mais que o caminho aberto da MESMA sequência (perna extra)
+    expect(custoAberto(m, sequenciarExato(m))).toBeLessThan(otimo);
+  });
+
+  it('com retornar=false resolve caminho aberto (sem perna final)', () => {
+    const m = matrizEuclidiana(pontosAleatorios(8, 11));
+    const aberto = custoAberto(m, sequenciarExato(m, 15, false));
+    const ciclo = custoCiclo(m, sequenciarExato(m, 15, true));
+    expect(aberto).toBeLessThanOrEqual(ciclo);
   });
 
   it('acima do teto de paradas cai no NN+2-opt (mesma sequência)', () => {

@@ -2,6 +2,13 @@
  * Funções puras de roteirização (docs/concepcao.md §4): matriz de tempos de
  * fallback, sequenciamento nearest-neighbor + 2-opt e partição por varredura
  * angular (sweep) p/ lotes multi-entregador. Sem I/O — testáveis direto.
+ *
+ * REGRA DE NEGÓCIO (2026-11-21, mantenedor): toda rota TERMINA COM RETORNO À
+ * MATRIZ. As funções de sequenciamento operam em CICLO por padrão
+ * (`retornar = true`): a sequência devolvida é [0, p1..pn] e a duração/custo
+ * inclui a perna final pn→0 (o 0 não é repetido no array — helpers de custo
+ * somam o wrap; assim o consumidor ignora o retorno quando quiser mostrá-lo
+ * à parte).
  */
 
 export type Ponto = { lat: number; lon: number };
@@ -25,12 +32,36 @@ export function matrizEuclidiana(pontos: Ponto[]): number[][] {
   );
 }
 
+/** Custo da sequência [0, p1..pn]; soma a perna pn→0 quando `retornar`. */
+export function custoSequencia(
+  matriz: number[][],
+  seq: number[],
+  retornar = true,
+): number {
+  let t = 0;
+  for (let i = 1; i < seq.length; i++) t += matriz[seq[i - 1]][seq[i]];
+  if (retornar && seq.length > 1) t += matriz[seq[seq.length - 1]][0];
+  return t;
+}
+
+/** Inverte in-place rota[i..k] (movimento 2-opt). */
+function inverter(rota: number[], i: number, k: number): void {
+  while (i < k) {
+    const tmp = rota[i];
+    rota[i] = rota[k];
+    rota[k] = tmp;
+    i++;
+    k--;
+  }
+}
+
 /**
- * Sequenciamento nearest-neighbor + 2-opt — suficiente para 5–15 paradas.
- * `matriz` tem índice 0 = origem e 1..n = paradas. Devolve a sequência
- * visitada (rota ABERTA: começa na origem e não volta), ex.: [0, 3, 1, 2].
+ * Sequenciamento nearest-neighbor + 2-opt. `matriz` tem índice 0 = origem
+ * (matriz da loja) e 1..n = paradas. Com `retornar` (default), o 2-opt
+ * otimiza o CICLO completo (incluindo a aresta de volta à origem) — a
+ * duração honesta da jornada do motoboy.
  */
-export function sequenciar(matriz: number[][]): number[] {
+export function sequenciar(matriz: number[][], retornar = true): number[] {
   const n = matriz.length;
   const naoVisitados = new Set<number>(
     Array.from({ length: n }, (_, i) => i).slice(1),
@@ -48,17 +79,31 @@ export function sequenciar(matriz: number[][]): number[] {
     rota.push(melhor);
     naoVisitados.delete(melhor);
   }
+
+  const m = n; // comprimento do ciclo = rota.length
   let melhorou = true;
   while (melhorou) {
     melhorou = false;
-    for (let i = 1; i < rota.length - 1; i++) {
-      for (let k = i + 1; k < rota.length; k++) {
-        const ultimo = rota[k + 1] ?? rota[k]; // rota aberta: ponta direita
-        const antes = matriz[rota[i - 1]][rota[i]] + matriz[rota[k]][ultimo];
-        const depois = matriz[rota[i - 1]][rota[k]] + matriz[rota[i]][ultimo];
+    // arestas (rota[i]→rota[i+1]) e (rota[k]→rota[k+1 mod m]):
+    // ciclo trata o wrap da última parada de volta à origem
+    for (let i = 0; i < m - 1; i++) {
+      for (let k = i + 1; k < m; k++) {
+        const a = rota[i];
+        const b = rota[(i + 1) % m];
+        const c = rota[k];
+        const dd = rota[(k + 1) % m];
+        if (a === dd || b === c) continue; // mesma aresta / adjacente
+        const antes = matriz[a][b] + matriz[c][dd];
+        const depois = matriz[a][c] + matriz[b][dd];
         if (depois < antes - 1e-9) {
-          const trecho = rota.slice(i, k + 1).reverse();
-          rota.splice(i, trecho.length, ...trecho);
+          if (retornar) {
+            inverter(rota, i + 1, k); // 2-opt de ciclo: sempre válido
+          } else {
+            // rota aberta: aresta de wrap não existe — só aceita movimento
+            // que não envolva a aresta fantasma (k+1 == 0)
+            if ((k + 1) % m === 0) continue;
+            inverter(rota, i + 1, k);
+          }
           melhorou = true;
         }
       }
@@ -70,10 +115,11 @@ export function sequenciar(matriz: number[][]): number[] {
 export type EstrategiaSequenciamento = 'heuristica' | 'otima';
 
 /**
- * Held-Karp — programação dinâmica EXATA (ótimo garantido) para a rota
- * aberta a partir da origem. O(n²·2ⁿ): instantâneo até ~13 paradas, teto
- * de `maxParadas` = 15 (acima disso cai no NN+2-opt — cidade de 9 km² não
- * tem mochila maior que isso no piloto).
+ * Held-Karp — programação dinâmica EXATA (ótimo garantido). Com `retornar`
+ * (default) resolve o TSP de CICLO clássico (voltar à origem); sem ele, o
+ * caminho aberto. O(n²·2ⁿ): instantâneo até ~13 paradas, teto de
+ * `maxParadas` = 15 (acima disso cai no NN+2-opt — cidade de 9 km² não tem
+ * mochila maior que isso no piloto).
  *
  * dp[mask][j] = menor custo saindo da origem, visitando exatamente as
  * paradas de `mask` e terminando em j. Reconstrução via tabela de pais.
@@ -81,10 +127,11 @@ export type EstrategiaSequenciamento = 'heuristica' | 'otima';
 export function sequenciarExato(
   matriz: number[][],
   maxParadas = 15,
+  retornar = true,
 ): number[] {
   const n = matriz.length - 1; // nº de paradas (índice 0 = origem)
   if (n <= 1) return Array.from({ length: n + 1 }, (_, i) => i);
-  if (n > maxParadas) return sequenciar(matriz); // teto: heurística
+  if (n > maxParadas) return sequenciar(matriz, retornar);
 
   const total = 1 << n;
   const INF = Number.POSITIVE_INFINITY;
@@ -117,8 +164,10 @@ export function sequenciarExato(
   let fim = 0;
   let melhor = INF;
   for (let j = 0; j < n; j++) {
-    if (dp[full][j] < melhor) {
-      melhor = dp[full][j];
+    // ciclo: acrescenta a perna de volta à origem na escolha do terminal
+    const totalFim = dp[full][j] + (retornar ? matriz[j + 1][0] : 0);
+    if (totalFim < melhor) {
+      melhor = totalFim;
       fim = j;
     }
   }
@@ -138,14 +187,16 @@ export function sequenciarExato(
 
 /**
  * Sequencia um setor do lote: sub-matriz [origem + paradas do setor] →
- * nearest-neighbor + 2-opt (mesmo motor do planejamento simples).
- * `setor` traz índices 1..n da matriz COMPLETA; o resultado volta nesses
- * mesmos índices (índice 0 = origem na frente).
+ * mesmo motor do planejamento (heurística ou Held-Karp). `setor` traz
+ * índices 1..n da matriz COMPLETA; o resultado volta nesses mesmos índices
+ * (índice 0 = origem na frente). A duração inclui o retorno à origem
+ * (regra: motoboy sempre volta à matriz).
  */
 export function sequenciarSetor(
   matriz: number[][],
   setor: number[],
   estrategia: EstrategiaSequenciamento = 'heuristica',
+  retornar = true,
 ): { sequencia: number[]; duracaoSeg: number } {
   if (setor.length === 0) {
     return { sequencia: [0], duracaoSeg: 0 };
@@ -153,13 +204,11 @@ export function sequenciarSetor(
   const local = [0, ...setor];
   const sub = local.map((a) => local.map((b) => matriz[a][b]));
   const seq =
-    estrategia === 'otima' ? sequenciarExato(sub) : sequenciar(sub); // índices locais
+    estrategia === 'otima'
+      ? sequenciarExato(sub, 15, retornar)
+      : sequenciar(sub, retornar); // índices locais
   const sequencia = seq.map((i) => (i === 0 ? 0 : setor[i - 1]));
-  let duracaoSeg = 0;
-  for (let i = 1; i < seq.length; i++) {
-    duracaoSeg += sub[seq[i - 1]][seq[i]];
-  }
-  return { sequencia, duracaoSeg };
+  return { sequencia, duracaoSeg: custoSequencia(sub, seq, retornar) };
 }
 
 /**
