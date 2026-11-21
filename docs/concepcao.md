@@ -112,17 +112,19 @@ permanecem; exclusão a pedido. Nunca logar coordenadas em texto plano.
 ## 7. Roadmap
 
 **MVP (validar com 2–3 comércios de Cravinhos)**
-1. Cadastro de empresa + pedidos (manual) — API + dashboard ✅ esqueleto
-2. App motoboy: jornada, rota em ordem, check-in por parada, tracking batch ✅ esqueleto
-3. Roteirização OSRM da mochila do dia (paradas ordenadas + ETA) — infra pronta, motor em `modules/roteirizacao`
-4. Link de acompanhamento do cliente final
-5. Relatório mínimo: entregas/dia, km, tempo médio, bateria gasta
+1. Cadastro de empresa + pedidos (manual) — API + dashboard ✅ (2026-11-21)
+2. App motoboy: jornada, rota em ordem, check-in por parada, tracking batch ✅ policy pronta (12 testes); coleta real nativa em andamento (foreground service + FusedLocation)
+3. Roteirização OSRM ✅ (2026-11-21) — grafo real da cidade (:5001, CH), `/planejar` NN+2-opt, `/planejar-lote` sweep multi-entregador e `estrategia: 'otima'` (Held-Karp ≤15 paradas); GET rotas da empresa
+4. Integrações ✅ (2026-11-21) — API key por empresa (sha256), `POST /integracoes/v1/pedidos` com geocoding automático (Nominatim+cache 30d)
+5. Link de acompanhamento do cliente final — em andamento (2026-11-21)
+6. Relatório mínimo: entregas/dia, km, tempo médio, bateria gasta
 
-**Fase 2**: aprendizado por faixa horária; comprovante com foto; notificações
-push pro comerciante; modo ao vivo.
+**Fase 2**: aprendizado por faixa horária (`TempoAresta` já no schema);
+comprovante com foto; notificações push pro comerciante; modo ao vivo via
+push (hoje o TTL é local ao app).
 
-**Fase 3**: multi-motoboy por lote (OR-Tools), faturamento por entrega/assinatura,
-expansão Serrana/Sertãozinho (grafo regional), iOS.
+**Fase 3**: faturamento por entrega/assinatura, expansão Serrana/Sertãozinho
+(grafo regional), iOS, OR-Tools se restrições duras (janelas/capacidade).
 
 ## 8. Decisões registradas
 
@@ -135,3 +137,17 @@ expansão Serrana/Sertãozinho (grafo regional), iOS.
 - 2026-11-21 — **mobile = KMP nativo-dupla UI** (Compose/SwiftUI), sem ponte
   JS nem engine de UI — o requisito bateria exige plataforma de baixo nível
   (`decisao-mobile-kmp.md`). Substituiu o esqueleto Expo do primeiro dia.
+- 2026-11-21 — roteirização com DUAS estratégias selecionáveis por requisição
+  (`estrategia: heuristica|otima`): NN+2-opt e Held-Karp exato (≤15 paradas).
+  Decisão do mantenedor: desenvolver ambos e comparar com o mapa real.
+- 2026-11-21 — OSRM alimenta-se do XML da cidade versionado no repo
+  (`docs/artefatos/osm-cidade.xml`); Geofabrik sem extract de SP e ghcr.io
+  bloqueado na rede do dev-workstation (ver `infra/osrm/build-osrm-data.sh`).
+- 2026-11-21 — **toda rota termina com retorno à matriz** (mantenedor). O
+  sequenciamento opera em CICLO (2-opt e Held-Karp); `duracaoMin` inclui a
+  perna final; `Rota.retornoMin` guarda a perna para o dashboard.
+- 2026-11-21 — **despacho dinâmico (decisão de recarga)**: quando um pedido
+  fica pronto na matriz, `POST /despacho/avaliar-recarga` compara por
+  entregador o cenário A (pedido espera o retorno natural) vs B (desvio à
+  matriz antes de terminar a mochila), com OSRM real, telemetria como
+  posição e atraso às ETAs prometidas no score (`modules/despacho/`).
