@@ -8,6 +8,8 @@ import { TelemetriaModule } from './modules/telemetria/telemetria.module';
 import { RoteirizacaoModule } from './modules/roteirizacao/roteirizacao.module';
 import { GeocodingModule } from './modules/geocoding/geocoding.module';
 import { IntegracoesModule } from './modules/integracoes/integracoes.module';
+import { PublicoModule } from './modules/publico/publico.module';
+import { DespachoModule } from './modules/despacho/despacho.module';
 
 @Module({
   imports: [
@@ -30,6 +32,8 @@ import { IntegracoesModule } from './modules/integracoes/integracoes.module';
     RoteirizacaoModule,
     GeocodingModule,
     IntegracoesModule,
+    PublicoModule,
+    DespachoModule,
   ],
 })
 export class AppModule {}
