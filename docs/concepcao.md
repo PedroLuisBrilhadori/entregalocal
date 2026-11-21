@@ -151,3 +151,7 @@ push (hoje o TTL é local ao app).
   entregador o cenário A (pedido espera o retorno natural) vs B (desvio à
   matriz antes de terminar a mochila), com OSRM real, telemetria como
   posição e atraso às ETAs prometidas no score (`modules/despacho/`).
+- 2026-11-21 — **Routing-as-a-Service**: o mapa + roteador + TSP viram
+  produto de API (`/api/v1/rota|matriz|otimizar|geocode`, X-API-Key, rate
+  limit 60/min, uso contabilizado por chamada) — ver `docs/api-rotas.md`.
+  Segunda linha de receita além do SaaS.

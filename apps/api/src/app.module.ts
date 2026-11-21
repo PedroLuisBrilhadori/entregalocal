@@ -10,6 +10,7 @@ import { GeocodingModule } from './modules/geocoding/geocoding.module';
 import { IntegracoesModule } from './modules/integracoes/integracoes.module';
 import { PublicoModule } from './modules/publico/publico.module';
 import { DespachoModule } from './modules/despacho/despacho.module';
+import { ApiRotasModule } from './modules/api-rotas/api-rotas.module';
 
 @Module({
   imports: [
@@ -34,6 +35,7 @@ import { DespachoModule } from './modules/despacho/despacho.module';
     IntegracoesModule,
     PublicoModule,
     DespachoModule,
+    ApiRotasModule,
   ],
 })
 export class AppModule {}

@@ -20,5 +20,6 @@ import { IntegracoesService } from './integracoes.service';
   ],
   controllers: [IntegracoesV1Controller, ChavesApiController],
   providers: [IntegracoesService, ApiKeyGuard],
+  exports: [ApiKeyGuard], // módulo api-rotas (Routing-as-a-Service)
 })
 export class IntegracoesModule {}

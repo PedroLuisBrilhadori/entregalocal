@@ -13,6 +13,8 @@ import { ApiKey } from '../../database/entities/api-key.entity';
 export interface RequisicaoComEmpresa extends Request {
   /** preenchido pelo guard a partir da X-API-Key validada */
   empresaId?: string;
+  /** id da chave usada (contagem de uso da API de rotas) */
+  apiKeyId?: string;
 }
 
 /**
@@ -42,6 +44,7 @@ export class ApiKeyGuard implements CanActivate {
     if (!chave) throw new UnauthorizedException('chave inválida ou revogada');
 
     req.empresaId = chave.empresaId;
+    req.apiKeyId = chave.id;
     // último uso fire-and-forget — não atrasa a resposta do parceiro
     void this.repo.update({ id: chave.id }, { ultimoUsoEm: new Date() }).catch(() => undefined);
     return true;

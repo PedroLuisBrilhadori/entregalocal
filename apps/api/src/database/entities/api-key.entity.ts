@@ -36,6 +36,10 @@ export class ApiKey {
   @Column({ type: 'timestamptz', nullable: true })
   ultimoUsoEm?: Date | null;
 
+  /** contagem de chamadas da API de rotas (faturamento por uso, fase 2) */
+  @Column({ type: 'bigint', default: 0 })
+  usosTotal!: string; // bigint do pg volta como string
+
   @CreateDateColumn()
   createdAt!: Date;
 }
