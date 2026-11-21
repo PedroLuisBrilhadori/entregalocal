@@ -1,4 +1,4 @@
-import type { Entregador, Pedido, PedidoStatus } from './types';
+import type { Entregador, Pedido, RotaApi } from './types';
 
 /**
  * Dados de demonstração de Cravinhos/SP. Servem como `placeholderData` do
@@ -8,30 +8,13 @@ import type { Entregador, Pedido, PedidoStatus } from './types';
 
 export const EMPRESA_DEMO_NOME = 'Padaria Pão Quente';
 
-/** Forma da rota exibida no mapa — contrato definitivo da API ainda aberto
- *  (endpoint de roteirização em `apps/api/src/modules/roteirizacao`). */
-export interface RotaParadaDemo {
-  ordem: number;
-  pedidoId: string;
-  clienteNome: string;
-  enderecoTexto: string;
-  status: PedidoStatus;
-  lat: number;
-  lon: number;
-}
-
-export interface RotaDemo {
-  id: string;
-  empresaId: string;
-  entregadorId: string;
-  entregadorNome: string;
-  status: 'planejada' | 'em_andamento' | 'concluida';
-  partidaNome: string;
-  partidaLat: number;
-  partidaLon: number;
-  /** Sequência [lon, lat] (GeoJSON) da polilinha da rota. */
-  coordenadas: [number, number][];
-  paradas: RotaParadaDemo[];
+/** Data local de hoje no formato YYYY-MM-DD (mesmo formato do filtro
+ *  `?data=` de GET /empresas/:empresaId/rotas). */
+export function hojeISO(): string {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(
+    d.getDate(),
+  ).padStart(2, '0')}`;
 }
 
 /** Nível de bateria mais recente por entregador (viria da telemetria). */
@@ -231,35 +214,36 @@ export const mockPedidos: Pedido[] = [
     entregadorId: ENTREGADORES_IDS.juliana,
     createdAt: ontem(16, 40),
   },
+  {
+    // criado + georreferenciado: permite demonstrar o planejamento de rota
+    // mesmo com a API offline (fallback mock).
+    id: 'a1b2c3d4-0009-4009-8009-000000000009',
+    empresaId: EMPRESA_ID,
+    clienteNome: 'Sérgio Almeida',
+    clienteTelefone: '(16) 99901-2345',
+    enderecoTexto: 'Rua Coronel Manuel Antônio, 55 - Centro',
+    lat: -21.3389,
+    lon: -47.7306,
+    valorCobrar: 29.9,
+    obs: null,
+    status: 'criado',
+    rotaId: null,
+    entregadorId: null,
+    createdAt: hoje(11, 26),
+  },
 ];
 
-/** Rota de demonstração: saída da padaria + 6 paradas no centro de Cravinhos.
- *  Coordenadas plausíveis em torno de [-21.342, -47.731]. */
-export const mockRotas: RotaDemo[] = [
+/** Rota de demonstração (formato RotaApi): 6 paradas no centro de Cravinhos,
+ *  coordenadas plausíveis em torno de [-21.342, -47.731]. A geometria do
+ *  traçado não vem da API — o mapa busca no OSRM com fallback de linha reta. */
+export const mockRotas: RotaApi[] = [
   {
     id: ROTA_DEMO_ID,
-    empresaId: EMPRESA_ID,
+    data: hojeISO(),
+    status: 'em_andamento',
     entregadorId: ENTREGADORES_IDS.juliana,
     entregadorNome: 'Juliana Ferreira',
-    status: 'em_andamento',
-    partidaNome: 'Padaria Pão Quente',
-    partidaLat: -21.3396,
-    partidaLon: -47.7268,
-    coordenadas: [
-      [-47.7268, -21.3396], // saída: Padaria Pão Quente
-      [-47.7281, -21.3401],
-      [-47.7295, -21.3405], // parada 1
-      [-47.7316, -21.3396],
-      [-47.7332, -21.3388], // parada 2
-      [-47.7347, -21.3407],
-      [-47.735, -21.3431], // parada 3
-      [-47.7338, -21.3445],
-      [-47.7322, -21.3452], // parada 4
-      [-47.7298, -21.3453],
-      [-47.7279, -21.3447], // parada 5
-      [-47.7266, -21.3428],
-      [-47.7261, -21.3411], // parada 6
-    ],
+    duracaoEstimadaMin: 58,
     paradas: [
       {
         ordem: 1,
@@ -269,6 +253,7 @@ export const mockRotas: RotaDemo[] = [
         status: 'entregue',
         lat: -21.3405,
         lon: -47.7295,
+        etaMin: 8,
       },
       {
         ordem: 2,
@@ -278,6 +263,7 @@ export const mockRotas: RotaDemo[] = [
         status: 'entregue',
         lat: -21.3388,
         lon: -47.7332,
+        etaMin: 16,
       },
       {
         ordem: 3,
@@ -287,6 +273,7 @@ export const mockRotas: RotaDemo[] = [
         status: 'entregue',
         lat: -21.3431,
         lon: -47.735,
+        etaMin: 23,
       },
       {
         ordem: 4,
@@ -296,6 +283,7 @@ export const mockRotas: RotaDemo[] = [
         status: 'a_caminho',
         lat: -21.3452,
         lon: -47.7322,
+        etaMin: 34,
       },
       {
         ordem: 5,
@@ -305,6 +293,7 @@ export const mockRotas: RotaDemo[] = [
         status: 'a_caminho',
         lat: -21.3447,
         lon: -47.7279,
+        etaMin: 47,
       },
       {
         ordem: 6,
@@ -314,6 +303,7 @@ export const mockRotas: RotaDemo[] = [
         status: 'coletado',
         lat: -21.3411,
         lon: -47.7261,
+        etaMin: 58,
       },
     ],
   },

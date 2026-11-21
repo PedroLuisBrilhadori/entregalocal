@@ -1,8 +1,21 @@
-import type { RotaDemo } from './mock';
-import type { CriarPedidoDto, Entregador, GeocodingResultado, Pedido } from './types';
+import type {
+  CriarPedidoDto,
+  Entregador,
+  GeocodingResultado,
+  Pedido,
+  PlanejarLoteDto,
+  PlanejarLoteResultado,
+  PlanejarRotaDto,
+  PlanejarRotaResultado,
+  RotaApi,
+} from './types';
 
 /** Empresa fixa do piloto Cravinhos/SP (multi-tenant vem no auth da fase 2). */
 export const EMPRESA_DEMO_ID = '00000000-0000-4000-8000-000000000001';
+
+/** Origem fixa das rotas da empresa demo (centro de Cravinhos/SP).
+ *  Fase 2: passa a vir do cadastro da empresa. */
+export const ORIGEM_DEMO = { lat: -21.3403, lon: -47.7292 };
 
 const API_URL = import.meta.env.VITE_API_URL ?? 'http://localhost:3000';
 
@@ -52,10 +65,23 @@ export const api = {
     list: () => request<Entregador[]>(`/empresas/${EMPRESA_DEMO_ID}/entregadores`),
   },
   rotas: {
-    /** GET /empresas/:empresaId/rotas — endpoint ainda sem DTO fechado na API
-     *  (roteirização em apps/api/src/modules/roteirizacao); o front consome a
-     *  forma RotaDemo até o contrato ser versionado. */
-    list: () => request<RotaDemo[]>(`/empresas/${EMPRESA_DEMO_ID}/rotas`),
+    /** GET /empresas/:empresaId/rotas?data=YYYY-MM-DD (sem data = todas) */
+    list: (data?: string) =>
+      request<RotaApi[]>(
+        `/empresas/${EMPRESA_DEMO_ID}/rotas${data ? `?data=${data}` : ''}`,
+      ),
+    /** POST /rotas/planejar — sequencia os pedidos de UM entregador */
+    planejar: (dto: PlanejarRotaDto) =>
+      request<PlanejarRotaResultado>('/rotas/planejar', {
+        method: 'POST',
+        body: JSON.stringify(dto),
+      }),
+    /** POST /rotas/planejar-lote — distribui pedidos entre vários entregadores */
+    planejarLote: (dto: PlanejarLoteDto) =>
+      request<PlanejarLoteResultado>('/rotas/planejar-lote', {
+        method: 'POST',
+        body: JSON.stringify(dto),
+      }),
   },
   geocoding: {
     /** GET /geocoding/buscar?q= — proxy Nominatim com cache de 30 dias na API */

@@ -59,3 +59,76 @@ export interface Entregador {
   status: EntregadorStatus;
   consentimentoLocalizacao: boolean;
 }
+
+// ---------------------------------------------------------------------------
+// Rotas (GET /empresas/:empresaId/rotas, POST /rotas/planejar[-lote])
+// ---------------------------------------------------------------------------
+
+export type RotaStatus = 'planejada' | 'em_andamento' | 'concluida';
+
+/** Parada de uma rota — GET /empresas/:empresaId/rotas?data=YYYY-MM-DD */
+export interface RotaParadaApi {
+  ordem: number;
+  pedidoId: string;
+  clienteNome: string;
+  enderecoTexto: string;
+  lat: number;
+  lon: number;
+  status: PedidoStatus;
+  /** tempo estimado até a parada (min), contado da origem */
+  etaMin: number;
+}
+
+/** GET /empresas/:empresaId/rotas?data=YYYY-MM-DD */
+export interface RotaApi {
+  id: string;
+  /** dia da rota (YYYY-MM-DD) */
+  data: string;
+  status: RotaStatus;
+  entregadorId: string;
+  entregadorNome: string;
+  paradas: RotaParadaApi[];
+  duracaoEstimadaMin: number;
+}
+
+/** POST /rotas/planejar — body */
+export interface PlanejarRotaDto {
+  empresaId: string;
+  entregadorId: string;
+  pedidoIds: string[];
+  origemLat: number;
+  origemLon: number;
+}
+
+/** POST /rotas/planejar — resultado */
+export interface PlanejarRotaResultado {
+  rotaId: string;
+  /** sequência ordenada de pedidoIds após a otimização */
+  ordem: string[];
+  duracaoMin: number;
+}
+
+/** POST /rotas/planejar-lote — body */
+export interface PlanejarLoteDto {
+  empresaId: string;
+  entregadorIds: string[];
+  pedidoIds: string[];
+  origemLat: number;
+  origemLon: number;
+}
+
+/** Uma rota atribuída a um entregador dentro de um lote planejado. */
+export interface RotaLotePlanejada {
+  entregadorId: string;
+  rotaId: string;
+  /** sequência ordenada de pedidoIds após a otimização */
+  ordem: string[];
+  duracaoMin: number;
+}
+
+/** POST /rotas/planejar-lote — resultado */
+export interface PlanejarLoteResultado {
+  rotas: RotaLotePlanejada[];
+  /** pedidoIds que não entraram em nenhuma rota (ex.: sem coordenada) */
+  ignorados: string[];
+}

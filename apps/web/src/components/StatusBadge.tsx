@@ -1,4 +1,4 @@
-import type { EntregadorStatus, EntregadorVeiculo, PedidoStatus } from '../api/types';
+import type { EntregadorStatus, EntregadorVeiculo, PedidoStatus, RotaStatus } from '../api/types';
 
 const PEDIDO: Record<PedidoStatus, { label: string; cls: string }> = {
   criado: { label: 'criado', cls: 'bg-slate-100 text-slate-700 ring-slate-500/20' },
@@ -21,6 +21,12 @@ const VEICULO: Record<EntregadorVeiculo, string> = {
   carro: 'Carro',
 };
 
+const ROTA: Record<RotaStatus, { label: string; cls: string; dot: string }> = {
+  planejada: { label: 'planejada', cls: 'bg-slate-100 text-slate-600 ring-slate-500/20', dot: 'bg-slate-400' },
+  em_andamento: { label: 'em andamento', cls: 'bg-sky-50 text-sky-700 ring-sky-500/20', dot: 'bg-sky-500' },
+  concluida: { label: 'concluída', cls: 'bg-emerald-50 text-emerald-700 ring-emerald-500/20', dot: 'bg-emerald-500' },
+};
+
 function Badge({ label, cls, dot }: { label: string; cls: string; dot?: string }) {
   return (
     <span
@@ -39,6 +45,11 @@ export function PedidoStatusBadge({ status }: { status: PedidoStatus }) {
 
 export function EntregadorStatusBadge({ status }: { status: EntregadorStatus }) {
   const cfg = ENTREGADOR[status];
+  return <Badge label={cfg.label} cls={cfg.cls} dot={cfg.dot} />;
+}
+
+export function RotaStatusBadge({ status }: { status: RotaStatus }) {
+  const cfg = ROTA[status];
   return <Badge label={cfg.label} cls={cfg.cls} dot={cfg.dot} />;
 }
 
