@@ -1,6 +1,8 @@
 import {
   ArrayMaxSize,
   IsArray,
+  IsIn,
+  IsOptional,
   IsLatitude,
   IsLongitude,
   IsString,
@@ -25,4 +27,8 @@ export class PlanejarRotaDto {
 
   @IsLongitude()
   origemLon!: number;
+  /** 'otima' = Held-Karp exato (≤15 paradas); default 'heuristica' (NN+2-opt) */
+  @IsIn(['heuristica', 'otima'])
+  @IsOptional()
+  estrategia?: 'heuristica' | 'otima';
 }
