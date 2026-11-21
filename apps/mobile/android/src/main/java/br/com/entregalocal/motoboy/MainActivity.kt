@@ -1,8 +1,13 @@
 package br.com.entregalocal.motoboy
 
+import android.Manifest
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -24,11 +29,8 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -39,12 +41,11 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.core.content.ContextCompat
+import br.com.entregalocal.motoboy.tracking.TrackingBus
+import br.com.entregalocal.motoboy.tracking.TrackingForegroundService
 import br.com.entregalocal.shared.TRACKING_CONFIGS
-import br.com.entregalocal.shared.TrackingCommand
-import br.com.entregalocal.shared.TrackingEvent
-import br.com.entregalocal.shared.TrackingPolicy
 import br.com.entregalocal.shared.TrackingState
-import kotlinx.coroutines.delay
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -69,19 +70,84 @@ private val EsquemaEscuro = darkColorScheme(
 )
 
 class MainActivity : ComponentActivity() {
+
+    // Fluxo de permissões via ActivityResult (mesma semântica do
+    // ActivityCompat.requestPermissions, sem request code manual).
+    private val pedidorPermissoes = registerForActivityResult(
+        ActivityResultContracts.RequestMultiplePermissions(),
+    ) { concessoes ->
+        if (concessoes.values.all { it }) {
+            TrackingBus.log("permissões concedidas — iniciando serviço de jornada")
+            iniciarServicoJornada()
+        } else {
+            val negadas = concessoes.filterValues { !it }.keys.joinToString { it.substringAfterLast('.') }
+            TrackingBus.log("permissões NEGADAS ($negadas) — jornada não iniciada")
+        }
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContent {
             MaterialTheme(colorScheme = EsquemaEscuro) {
                 Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
-                    TelaJornada()
+                    TelaJornada(
+                        aoIniciar = ::pedirPermissoesEIniciar,
+                        aoEncerrar = ::encerrarJornada,
+                        aoEventoDebug = ::enviarEventoDebug,
+                    )
                 }
             }
         }
     }
+
+    // ---- permissões do rastreio (§5) ----
+
+    /** FINE+COARSE p/ Fused/Geofence; ACTIVITY_RECOGNITION (29+) liga o GPS pelo
+     *  movimento; POST_NOTIFICATIONS (33+) p/ a notificação do foreground service. */
+    private fun permissoesNecessarias(): List<String> = buildList {
+        add(Manifest.permission.ACCESS_FINE_LOCATION)
+        add(Manifest.permission.ACCESS_COARSE_LOCATION)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) add(Manifest.permission.ACTIVITY_RECOGNITION)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) add(Manifest.permission.POST_NOTIFICATIONS)
+    }
+
+    private fun pedirPermissoesEIniciar() {
+        val pendentes = permissoesNecessarias()
+            .filter { ContextCompat.checkSelfPermission(this, it) != PackageManager.PERMISSION_GRANTED }
+        if (pendentes.isEmpty()) {
+            iniciarServicoJornada()
+        } else {
+            TrackingBus.log("pedindo permissões: ${pendentes.joinToString { it.substringAfterLast('.') }}")
+            pedidorPermissoes.launch(pendentes.toTypedArray())
+        }
+    }
+
+    // ---- controle do serviço (sem simulação — fonte real de eventos) ----
+
+    private fun iniciarServicoJornada() {
+        val intencao = Intent(this, TrackingForegroundService::class.java)
+            .setAction(TrackingForegroundService.ACAO_START_JORNADA)
+        ContextCompat.startForegroundService(this, intencao)
+    }
+
+    /** Encerra via stopService: o onDestroy do serviço aplica JornadaEncerrada
+     *  (último EnviarBatch) e desarma GPS/geofences/activity. */
+    private fun encerrarJornada() {
+        stopService(Intent(this, TrackingForegroundService::class.java))
+    }
+
+    /** Botões de teste: forçam na policy eventos que no dia a dia chegam de
+     *  geofence/activity/push. Só têm efeito com a jornada ativa. */
+    private fun enviarEventoDebug(acao: String) {
+        if (!TrackingBus.state.value.jornadaAtiva) {
+            TrackingBus.log("evento debug ignorado — jornada não está ativa")
+            return
+        }
+        startService(Intent(this, TrackingForegroundService::class.java).setAction(acao))
+    }
 }
 
-// ---- mocks (fase de esqueleto — sem rede, sem GPS) ----
+// ---- mocks (apenas exibição; a lista REAL de paradas vem com login/rota) ----
 
 /** Parada da rota para exibição; status avança só localmente ("pendente|chegou|entregue"). */
 private data class ParadaMock(
@@ -104,72 +170,36 @@ private fun paradasMockCravinhos(): List<ParadaMock> = listOf(
 // ---- tela principal ----
 
 @Composable
-private fun TelaJornada() {
-    // TrackingPolicy REAL do shared: pura e instantânea — decide na thread de
-    // UI sem coroutine. Os botões simulam os eventos que, na próxima fase,
-    // FusedLocation / GeofencingClient / ActivityRecognition vão disparar.
-    val policy = remember { TrackingPolicy() }
+private fun TelaJornada(
+    aoIniciar: () -> Unit,
+    aoEncerrar: () -> Unit,
+    aoEventoDebug: (String) -> Unit,
+) {
+    // Estado REAL vindo do serviço: a TrackingPolicy roda no
+    // TrackingForegroundService e publica no TrackingBus — a UI só observa.
+    val ui by TrackingBus.state.collectAsState()
 
-    // A policy é mutável "por dentro" (var estado), então o Compose não a
-    // observa; o tick força a recomposição a cada evento aplicado.
-    var tick by remember { mutableIntStateOf(0) }
-    var jornadaAtiva by remember { mutableStateOf(false) }
-    var movendo by remember { mutableStateOf(false) }
-    var bateria by remember { mutableFloatStateOf(0.87f) }
-    var emReservaSimulada by remember { mutableStateOf(false) }
-    var pontosNaFila by remember { mutableIntStateOf(0) }
     var paradas by remember { mutableStateOf(paradasMockCravinhos()) }
-    val logAcoes = remember { mutableStateListOf<String>() }
-
-    fun aplicarEvento(evento: TrackingEvent, rotulo: String) {
-        val comandos = policy.onEvent(evento, System.currentTimeMillis())
-        // Simulação da fila de telemetria (§5 regra 4): EnviarBatch esvazia a
-        // fila; estado com GPS ligado captura um ponto por evento (no app real
-        // é 1 ponto a cada timeIntervalS).
-        if (comandos.any { it is TrackingCommand.EnviarBatch }) pontosNaFila = 0
-        if (TRACKING_CONFIGS[policy.estado] != null) pontosNaFila += 1
-        val acoes = comandos.joinToString(", ") { formatarComando(it) }.ifEmpty { "nenhum comando" }
-        logAcoes.add(0, "${horaAgora()}  $rotulo → $acoes")
-        while (logAcoes.size > 30) logAcoes.removeAt(logAcoes.lastIndex)
-        tick += 1
-    }
-
-    // TTL do ao_vivo (§5 regra 5): expira sozinho. No app real o host agenda
-    // o timeout no serviço; aqui a coroutine só espera e reaplica o evento.
-    LaunchedEffect(tick) {
-        val restanteMs = policy.aoVivoAteMs - System.currentTimeMillis()
-        if (restanteMs > 0) {
-            delay(restanteMs)
-            aplicarEvento(TrackingEvent.AoVivoExpirou, "AoVivoExpirou")
-        }
-    }
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        item { CabecalhoJornada(policy.estado, policy.emReserva, pontosNaFila, bateria) }
+        item { CabecalhoJornada(ui.estado, ui.emReserva, ui.pontosNaFila, ui.bateria, ui.aoVivoAteMs) }
 
         item {
             Button(
-                onClick = {
-                    jornadaAtiva = !jornadaAtiva
-                    if (jornadaAtiva) {
-                        aplicarEvento(TrackingEvent.JornadaIniciada, "JornadaIniciada")
-                    } else {
-                        aplicarEvento(TrackingEvent.JornadaEncerrada, "JornadaEncerrada")
-                    }
-                },
+                onClick = { if (ui.jornadaAtiva) aoEncerrar() else aoIniciar() },
                 modifier = Modifier.fillMaxWidth(),
             ) {
-                Text(if (jornadaAtiva) "Encerrar jornada" else "Iniciar jornada")
+                Text(if (ui.jornadaAtiva) "Encerrar jornada" else "Iniciar jornada")
             }
         }
 
         item {
             Text(
-                "Eventos nativos (simulados nesta fase)",
+                "Eventos forçados (debug) — os reais vêm de geofence/activity/bateria",
                 style = MaterialTheme.typography.titleSmall,
                 color = CorTextoSuave,
             )
@@ -177,39 +207,19 @@ private fun TelaJornada() {
         item {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    BotaoSimulado(
-                        texto = if (movendo) "Movimento ✗" else "Movimento ✓",
-                        modifier = Modifier.weight(1f),
-                    ) {
-                        movendo = !movendo
-                        aplicarEvento(TrackingEvent.MovimentoDetectado(movendo), "MovimentoDetectado($movendo)")
-                    }
-                    BotaoSimulado("Ao vivo 90s", Modifier.weight(1f)) {
-                        aplicarEvento(TrackingEvent.AoVivoSolicitado(ttlMs = 90_000), "AoVivoSolicitado(90s)")
-                    }
-                }
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    BotaoSimulado("Cheguei na parada", Modifier.weight(1f)) {
-                        aplicarEvento(TrackingEvent.ChegouNaParada, "ChegouNaParada")
-                    }
-                    BotaoSimulado("Saiu da parada", Modifier.weight(1f)) {
-                        // sair da parada implica voltar a se mover — mantém o toggle coerente
-                        movendo = true
-                        aplicarEvento(TrackingEvent.SaiuDaParada, "SaiuDaParada")
-                    }
-                }
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    BotaoSimulado(
-                        // toggle: entra na reserva e volta (a policy só sai da reserva
-                        // por evento de bateria — sem isso o esqueleto travaria nela)
-                        texto = if (emReservaSimulada) "Bateria 87%" else "Bateria 10%",
-                        modifier = Modifier.weight(1f),
-                    ) {
-                        emReservaSimulada = !emReservaSimulada
-                        bateria = if (emReservaSimulada) 0.10f else 0.87f
-                        aplicarEvento(TrackingEvent.NivelBateria(bateria), "NivelBateria($bateria)")
+                    BotaoDebug("Ao vivo 90s", Modifier.weight(1f), ui.jornadaAtiva) {
+                        // TODO(fase 2): ao vivo chega por push do dashboard, não por botão
+                        aoEventoDebug(TrackingForegroundService.ACAO_EVENTO_AO_VIVO)
                     }
                     Spacer(Modifier.weight(1f))
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    BotaoDebug("Cheguei (debug)", Modifier.weight(1f), ui.jornadaAtiva) {
+                        aoEventoDebug(TrackingForegroundService.ACAO_EVENTO_CHEGOU)
+                    }
+                    BotaoDebug("Sai (debug)", Modifier.weight(1f), ui.jornadaAtiva) {
+                        aoEventoDebug(TrackingForegroundService.ACAO_EVENTO_SAIU)
+                    }
                 }
             }
         }
@@ -224,8 +234,8 @@ private fun TelaJornada() {
                     paradas = paradas.map {
                         if (it.ordem == parada.ordem && it.status == "pendente") it.copy(status = "chegou") else it
                     }
-                    // o geofence real dispara exatamente este evento na chegada
-                    aplicarEvento(TrackingEvent.ChegouNaParada, "ChegouNaParada(#${parada.ordem})")
+                    // o mesmo evento que o geofence dispara sozinho (raio 100 m)
+                    aoEventoDebug(TrackingForegroundService.ACAO_EVENTO_CHEGOU)
                 },
                 onEntregue = {
                     paradas = paradas.map {
@@ -238,7 +248,7 @@ private fun TelaJornada() {
         item {
             Text("Log da policy", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
         }
-        if (logAcoes.isEmpty()) {
+        if (ui.log.isEmpty()) {
             item {
                 Text(
                     "Nenhum evento aplicado — toque em \"Iniciar jornada\".",
@@ -247,7 +257,7 @@ private fun TelaJornada() {
                 )
             }
         } else {
-            items(logAcoes) { linha ->
+            items(ui.log) { linha ->
                 Text(
                     linha,
                     fontFamily = FontFamily.Monospace,
@@ -266,7 +276,8 @@ private fun CabecalhoJornada(
     estado: TrackingState,
     emReserva: Boolean,
     pontosNaFila: Int,
-    bateria: Float,
+    bateria: Float?,
+    aoVivoAteMs: Long,
 ) {
     val config = TRACKING_CONFIGS[estado]
     val descricaoGps = config
@@ -292,12 +303,19 @@ private fun CabecalhoJornada(
                     fontSize = 13.sp,
                 )
             }
-            val bateriaPct = (bateria * 100).roundToInt()
+            val bateriaPct = bateria?.let { (it * 100).roundToInt() }?.toString() ?: "--"
             Text(
                 "Bateria $bateriaPct%" + if (emReserva) " · reserva" else "",
                 style = MaterialTheme.typography.bodySmall,
                 color = if (emReserva) CorReserva else CorTextoSuave,
             )
+            if (aoVivoAteMs > 0 && estado == TrackingState.AO_VIVO) {
+                Text(
+                    "até ${horaDe(aoVivoAteMs)}",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = CorAoVivo,
+                )
+            }
         }
         Text(descricaoGps, style = MaterialTheme.typography.bodySmall, color = CorTextoSuave)
         Text(
@@ -309,8 +327,8 @@ private fun CabecalhoJornada(
 }
 
 @Composable
-private fun BotaoSimulado(texto: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
-    OutlinedButton(onClick = onClick, modifier = modifier) {
+private fun BotaoDebug(texto: String, modifier: Modifier = Modifier, habilitado: Boolean, onClick: () -> Unit) {
+    OutlinedButton(onClick = onClick, modifier = modifier, enabled = habilitado) {
         Text(texto, maxLines = 1)
     }
 }
@@ -362,14 +380,6 @@ private fun nomeEstado(estado: TrackingState): String = when (estado) {
     TrackingState.RESERVA -> "RESERVA"
 }
 
-private fun formatarComando(cmd: TrackingCommand): String = when (cmd) {
-    is TrackingCommand.LigarGps -> {
-        val extra = if (cmd.config.uploadImediato) " · upload imediato" else ""
-        "LigarGps(${cmd.config.timeIntervalS}s ${cmd.config.accuracy}$extra)"
-    }
-    is TrackingCommand.DesligarGps -> "DesligarGps"
-    is TrackingCommand.EnviarBatch -> "EnviarBatch(${cmd.motivo})"
-}
+private val formatoHora = DateTimeFormatter.ofPattern("HH:mm:ss").withZone(ZoneId.systemDefault())
 
-private fun horaAgora(): String =
-    DateTimeFormatter.ofPattern("HH:mm:ss").withZone(ZoneId.systemDefault()).format(Instant.now())
+private fun horaDe(epochMs: Long): String = formatoHora.format(Instant.ofEpochMilli(epochMs))

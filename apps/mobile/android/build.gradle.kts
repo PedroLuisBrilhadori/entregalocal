@@ -49,6 +49,14 @@ kotlin {
 dependencies {
     implementation(project(":shared"))
 
+    // Rastreio real (§5): FusedLocationProvider + Geofencing + ActivityRecognition
+    implementation("com.google.android.gms:play-services-location:21.3.0")
+    // NotificationCompat/ContextCompat p/ o foreground service (canal LOW + notificação)
+    implementation("androidx.core:core-ktx:1.15.0")
+    // O construtor do ApiClient (shared) expõe HttpClient como default arg —
+    // implementation no shared não vaza p/ compile classpath daqui
+    implementation(libs.ktor.client.core)
+
     implementation(platform(libs.compose.bom))
     implementation(libs.compose.ui)
     implementation(libs.compose.material3)
