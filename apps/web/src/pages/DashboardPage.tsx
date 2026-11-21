@@ -64,9 +64,9 @@ export function DashboardPage() {
         />
         <StatCard
           icon={IconRotas}
-          label="Em rota"
-          value={String(emRota)}
-          sub={`${motoboysEmRota} motoboy${motoboysEmRota === 1 ? '' : 's'} em rota agora`}
+          label="Motoboys em rota"
+          value={String(motoboysEmRota)}
+          sub={`${emRota} pedido${emRota === 1 ? '' : 's'} em andamento`}
         />
         <StatCard
           icon={IconClock}

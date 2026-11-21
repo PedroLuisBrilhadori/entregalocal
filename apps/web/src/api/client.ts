@@ -1,6 +1,9 @@
 import type {
+  AcompanharPedido,
+  CriarEntregadorDto,
   CriarPedidoDto,
   Entregador,
+  ExcluirRotaResultado,
   GeocodingResultado,
   Pedido,
   PlanejarLoteDto,
@@ -63,6 +66,12 @@ export const api = {
   entregadores: {
     /** GET /empresas/:empresaId/entregadores */
     list: () => request<Entregador[]>(`/empresas/${EMPRESA_DEMO_ID}/entregadores`),
+    /** POST /empresas/:empresaId/entregadores */
+    create: (dto: CriarEntregadorDto) =>
+      request<Entregador>(`/empresas/${EMPRESA_DEMO_ID}/entregadores`, {
+        method: 'POST',
+        body: JSON.stringify(dto),
+      }),
   },
   rotas: {
     /** GET /empresas/:empresaId/rotas?data=YYYY-MM-DD (sem data = todas) */
@@ -82,10 +91,19 @@ export const api = {
         method: 'POST',
         body: JSON.stringify(dto),
       }),
+    /** DELETE /rotas/:id — exclui a rota; pedidos das paradas voltam p/ 'criado' */
+    excluir: (id: string) =>
+      request<ExcluirRotaResultado>(`/rotas/${id}`, { method: 'DELETE' }),
   },
   geocoding: {
     /** GET /geocoding/buscar?q= — proxy Nominatim com cache de 30 dias na API */
     buscar: (q: string) =>
       request<GeocodingResultado[]>(`/geocoding/buscar?q=${encodeURIComponent(q)}`),
+  },
+  publico: {
+    /** GET /publico/pedidos/:pedidoId/acompanhar — link do cliente final,
+     *  sem auth (o UUID do pedido é o segredo). */
+    acompanhar: (pedidoId: string) =>
+      request<AcompanharPedido>(`/publico/pedidos/${pedidoId}/acompanhar`),
   },
 };

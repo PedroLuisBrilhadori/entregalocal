@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, EMPRESA_DEMO_ID, ORIGEM_DEMO } from '../api/client';
 import { mockEntregadores, mockPedidos, mockRotas } from '../api/mock';
-import type { CriarPedidoDto, PlanejarLoteResultado } from '../api/types';
+import type { CriarEntregadorDto, CriarPedidoDto, PlanejarLoteResultado } from '../api/types';
 
 /**
  * Hooks de leitura: `placeholderData` do mock para render instantânea e
@@ -94,6 +94,20 @@ export function usePlanejarRotas() {
   });
 }
 
+/** Exclui a rota (DELETE /rotas/:id — pedidos das paradas voltam p/ 'criado')
+ *  e refresca rotas + pedidos: os liberados reaparecem no modal de
+ *  planejamento, que já filtra status 'criado'. */
+export function useExcluirRota() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => api.rotas.excluir(id),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ['rotas'] });
+      void queryClient.invalidateQueries({ queryKey: ['pedidos'] });
+    },
+  });
+}
+
 export function useCriarPedido() {
   const queryClient = useQueryClient();
   return useMutation({
@@ -101,5 +115,29 @@ export function useCriarPedido() {
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ['pedidos'] });
     },
+  });
+}
+
+export function useCriarEntregador() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (dto: CriarEntregadorDto) => api.entregadores.create(dto),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ['entregadores'] });
+    },
+  });
+}
+
+/** Acompanhamento público (link do cliente final): polling de 10s com
+ *  placeholderData anterior — refetch não pisca a página. Sem fallback mock:
+ *  pedidoId é real (veio do link), mock não faz sentido aqui. */
+export function useAcompanharPedido(pedidoId: string) {
+  return useQuery({
+    queryKey: ['publico', 'acompanhar', pedidoId],
+    queryFn: () => api.publico.acompanhar(pedidoId),
+    enabled: pedidoId !== '',
+    refetchInterval: 10_000,
+    placeholderData: (anterior) => anterior,
+    retry: false,
   });
 }

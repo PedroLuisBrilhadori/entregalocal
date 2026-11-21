@@ -2,15 +2,44 @@ import { useState, type FormEvent } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useCriarPedido, usePedidos } from '../hooks/queries';
 import { api } from '../api/client';
-import type { GeocodingResultado } from '../api/types';
+import type { GeocodingResultado, Pedido, PedidoStatus } from '../api/types';
 import { formatBRL, formatDataHora } from '../lib/format';
 import { Modal } from '../components/Modal';
 import { OfflineNotice } from '../components/OfflineNotice';
 import { PedidoStatusBadge } from '../components/StatusBadge';
-import { IconPlus } from '../components/icons';
+import { IconCheck, IconLink, IconPlus } from '../components/icons';
 
 const inputCls =
   'w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-teal-500 focus:outline-none focus:ring-2 focus:ring-teal-500/30';
+
+/** Copia o link público de acompanhamento — é assim que o comércio manda o
+ *  link pro cliente (WhatsApp). navigator.clipboard com fallback silencioso
+ *  (execCommand) p/ contextos sem a API; falha nunca alerta nada. */
+function copiarLinkAcompanhamento(pedidoId: string): Promise<boolean> {
+  const url = `${window.location.origin}/acompanhar/${pedidoId}`;
+  const fallback = (): boolean => {
+    try {
+      const ta = document.createElement('textarea');
+      ta.value = url;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      const ok = document.execCommand('copy');
+      ta.remove();
+      return ok;
+    } catch {
+      return false;
+    }
+  };
+  if (navigator.clipboard?.writeText) {
+    return navigator.clipboard
+      .writeText(url)
+      .then(() => true)
+      .catch(() => fallback());
+  }
+  return Promise.resolve(fallback());
+}
 
 /**
  * Autocomplete de endereço: digita → debounce 400ms → GET /geocoding/buscar
@@ -229,9 +258,36 @@ function NovoPedidoModal({ open, onClose }: { open: boolean; onClose: () => void
   );
 }
 
+const STATUS_FILTRO: Array<{ valor: PedidoStatus | 'todos'; label: string }> = [
+  { valor: 'todos', label: 'Todos' },
+  { valor: 'criado', label: 'Criados' },
+  { valor: 'atribuido', label: 'Atribuídos' },
+  { valor: 'coletado', label: 'Coletados' },
+  { valor: 'a_caminho', label: 'A caminho' },
+  { valor: 'entregue', label: 'Entregues' },
+  { valor: 'falhou', label: 'Falharam' },
+];
+
 export function PedidosPage() {
   const { pedidos, offline } = usePedidos();
   const [modalAberto, setModalAberto] = useState(false);
+  const [copiadoId, setCopiadoId] = useState<string | null>(null);
+  const [filtro, setFiltro] = useState<PedidoStatus | 'todos'>('todos');
+
+  const contagem = (s: PedidoStatus | 'todos') =>
+    s === 'todos' ? pedidos.length : pedidos.filter((p) => p.status === s).length;
+  const visiveis = filtro === 'todos' ? pedidos : pedidos.filter((p) => p.status === filtro);
+
+  function aoCopiarLink(pedido: Pedido) {
+    void copiarLinkAcompanhamento(pedido.id).then((ok) => {
+      if (!ok) return; // falha silenciosa — sem alert
+      setCopiadoId(pedido.id);
+      setTimeout(
+        () => setCopiadoId((atual) => (atual === pedido.id ? null : atual)),
+        2000,
+      );
+    });
+  }
 
   return (
     <div className="space-y-6">
@@ -252,6 +308,34 @@ export function PedidosPage() {
 
       <OfflineNotice show={offline} />
 
+      <div className="flex flex-wrap gap-2">
+        {STATUS_FILTRO.map((f) => {
+          const n = contagem(f.valor);
+          const ativo = filtro === f.valor;
+          return (
+            <button
+              key={f.valor}
+              type="button"
+              onClick={() => setFiltro(f.valor)}
+              className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-medium transition-colors ${
+                ativo
+                  ? 'bg-teal-600 text-white shadow-sm'
+                  : 'bg-white text-slate-600 ring-1 ring-slate-200 hover:bg-slate-50'
+              }`}
+            >
+              {f.label}
+              <span
+                className={`rounded-full px-1.5 py-0.5 text-[10px] font-semibold ${
+                  ativo ? 'bg-white/20' : 'bg-slate-100 text-slate-500'
+                }`}
+              >
+                {n}
+              </span>
+            </button>
+          );
+        })}
+      </div>
+
       <div className="overflow-hidden rounded-xl bg-white shadow-sm ring-1 ring-slate-200">
         <div className="overflow-x-auto">
           <table className="min-w-full divide-y divide-slate-200 text-sm">
@@ -263,10 +347,11 @@ export function PedidosPage() {
                 <th className="px-4 py-3">Valor a cobrar</th>
                 <th className="px-4 py-3">Status</th>
                 <th className="px-4 py-3">Criado</th>
+                <th className="px-4 py-3">Acompanhamento</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
-              {pedidos.map((p) => (
+              {visiveis.map((p) => (
                 <tr key={p.id} className="hover:bg-slate-50/70">
                   <td className="px-4 py-3 font-medium text-slate-800">
                     {p.clienteNome}
@@ -277,7 +362,17 @@ export function PedidosPage() {
                     )}
                   </td>
                   <td className="whitespace-nowrap px-4 py-3 text-slate-600">{p.clienteTelefone}</td>
-                  <td className="px-4 py-3 text-slate-600">{p.enderecoTexto}</td>
+                  <td className="px-4 py-3 text-slate-600">
+                    {p.enderecoTexto}
+                    {p.lat != null && p.lon != null && (
+                      <span
+                        className="ml-1.5 inline-flex items-center rounded bg-emerald-50 px-1 py-0.5 align-middle text-[10px] font-semibold text-emerald-700"
+                        title="Endereço georreferenciado — elegível à roteirização"
+                      >
+                        📍 no mapa
+                      </span>
+                    )}
+                  </td>
                   <td className="whitespace-nowrap px-4 py-3 text-slate-800">
                     {formatBRL(p.valorCobrar)}
                   </td>
@@ -287,12 +382,34 @@ export function PedidosPage() {
                   <td className="whitespace-nowrap px-4 py-3 text-slate-500">
                     {formatDataHora(p.createdAt)}
                   </td>
+                  <td className="whitespace-nowrap px-4 py-3">
+                    <button
+                      type="button"
+                      onClick={() => aoCopiarLink(p)}
+                      title={`Copiar link de acompanhamento de ${p.clienteNome} (mandar pro cliente por WhatsApp)`}
+                      className="inline-flex items-center gap-1.5 rounded-lg px-2 py-1 text-xs font-medium text-slate-500 transition-colors hover:bg-teal-50 hover:text-teal-700"
+                    >
+                      {copiadoId === p.id ? (
+                        <>
+                          <IconCheck className="h-3.5 w-3.5 text-emerald-600" />
+                          copiado!
+                        </>
+                      ) : (
+                        <>
+                          <IconLink className="h-3.5 w-3.5" />
+                          copiar link
+                        </>
+                      )}
+                    </button>
+                  </td>
                 </tr>
               ))}
-              {pedidos.length === 0 && (
+              {visiveis.length === 0 && (
                 <tr>
-                  <td colSpan={6} className="px-4 py-10 text-center text-slate-400">
-                    Nenhum pedido cadastrado ainda.
+                  <td colSpan={7} className="px-4 py-10 text-center text-slate-400">
+                    {pedidos.length === 0
+                      ? 'Nenhum pedido cadastrado ainda.'
+                      : 'Nenhum pedido com esse filtro.'}
                   </td>
                 </tr>
               )}

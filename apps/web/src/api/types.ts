@@ -60,6 +60,13 @@ export interface Entregador {
   consentimentoLocalizacao: boolean;
 }
 
+/** POST /empresas/:empresaId/entregadores — body */
+export interface CriarEntregadorDto {
+  nome: string;
+  telefone: string;
+  veiculo: EntregadorVeiculo;
+}
+
 // ---------------------------------------------------------------------------
 // Rotas (GET /empresas/:empresaId/rotas, POST /rotas/planejar[-lote])
 // ---------------------------------------------------------------------------
@@ -131,4 +138,36 @@ export interface PlanejarLoteResultado {
   rotas: RotaLotePlanejada[];
   /** pedidoIds que não entraram em nenhuma rota (ex.: sem coordenada) */
   ignorados: string[];
+}
+
+/** DELETE /rotas/:id — resultado */
+export interface ExcluirRotaResultado {
+  id: string;
+  excluida: boolean;
+  /** quantos pedidos das paradas voltaram para 'criado' */
+  pedidosRevertidos: number;
+}
+
+// ---------------------------------------------------------------------------
+// Acompanhamento público (GET /publico/pedidos/:pedidoId/acompanhar) — link
+// que o comércio envia por WhatsApp; sem login, o UUID do pedido é o segredo.
+// ---------------------------------------------------------------------------
+
+/** Posição do motoboy — só vem com status='a_caminho' + consentimento +
+ *  último ponto <5 min (LGPD). Fora disso a API devolve null. */
+export interface PosicaoMotoboy {
+  lat: number;
+  lon: number;
+  em: string;
+}
+
+export interface AcompanharPedido {
+  pedidoId: string;
+  clientePrimeiroNome: string;
+  status: PedidoStatus;
+  atualizadoEm: string;
+  rotaStatus: RotaStatus | null;
+  posicaoMotoboy: PosicaoMotoboy | null;
+  /** da parada da rota de hoje; null se o pedido não estiver em rota */
+  etaMin: number | null;
 }

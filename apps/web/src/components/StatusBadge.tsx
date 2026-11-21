@@ -39,24 +39,25 @@ function Badge({ label, cls, dot }: { label: string; cls: string; dot?: string }
 }
 
 export function PedidoStatusBadge({ status }: { status: PedidoStatus }) {
-  const cfg = PEDIDO[status];
+  // fallback: status desconhecido nunca pode derrubar a página inteira
+  const cfg = PEDIDO[status] ?? { label: status, cls: 'bg-slate-100 text-slate-600 ring-slate-500/20' };
   return <Badge label={cfg.label} cls={cfg.cls} />;
 }
 
 export function EntregadorStatusBadge({ status }: { status: EntregadorStatus }) {
-  const cfg = ENTREGADOR[status];
+  const cfg = ENTREGADOR[status] ?? { label: status, cls: 'bg-slate-100 text-slate-600 ring-slate-500/20', dot: 'bg-slate-400' };
   return <Badge label={cfg.label} cls={cfg.cls} dot={cfg.dot} />;
 }
 
 export function RotaStatusBadge({ status }: { status: RotaStatus }) {
-  const cfg = ROTA[status];
+  const cfg = ROTA[status] ?? { label: status, cls: 'bg-slate-100 text-slate-600 ring-slate-500/20', dot: 'bg-slate-400' };
   return <Badge label={cfg.label} cls={cfg.cls} dot={cfg.dot} />;
 }
 
 export function VeiculoBadge({ veiculo }: { veiculo: EntregadorVeiculo }) {
   return (
     <span className="inline-flex items-center rounded-md bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-600">
-      {VEICULO[veiculo]}
+      {VEICULO[veiculo] ?? veiculo}
     </span>
   );
 }

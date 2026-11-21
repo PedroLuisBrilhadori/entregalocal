@@ -4,11 +4,11 @@ import 'maplibre-gl/dist/maplibre-gl.css';
 import { ORIGEM_DEMO } from '../api/client';
 import { hojeISO } from '../api/mock';
 import type { PlanejarLoteResultado, RotaApi } from '../api/types';
-import { useEntregadores, usePedidos, usePlanejarRotas, useRotas } from '../hooks/queries';
+import { useEntregadores, useExcluirRota, usePedidos, usePlanejarRotas, useRotas } from '../hooks/queries';
 import { Modal } from '../components/Modal';
 import { OfflineNotice } from '../components/OfflineNotice';
 import { PedidoStatusBadge, RotaStatusBadge, VeiculoBadge } from '../components/StatusBadge';
-import { IconAlert, IconCheck, IconClose, IconRotas } from '../components/icons';
+import { IconAlert, IconCheck, IconClose, IconRotas, IconTrash } from '../components/icons';
 
 /** Centro de Cravinhos/SP. MapLibre usa [lon, lat]; a spec cita [-21.342, -47.731] (lat, lon). */
 const CRAVINHOS: [number, number] = [-47.731, -21.342];
@@ -188,28 +188,51 @@ function CardRota({
   rota,
   selecionada,
   onSelect,
+  onExcluir,
 }: {
   rota: RotaApi;
   selecionada: boolean;
   onSelect: () => void;
+  onExcluir: () => void;
 }) {
   const concluidas = rota.paradas.filter((p) => p.status === 'entregue').length;
+
+  /** confirm() nativo — o botão discreto só aparece no card selecionado. */
+  function aoPedirExclusao() {
+    if (window.confirm("Excluir esta rota? Os pedidos voltam para 'criado'.")) {
+      onExcluir();
+    }
+  }
+
   return (
     <div
       className={`overflow-hidden rounded-xl bg-white shadow-sm transition-colors ${
         selecionada ? 'ring-2 ring-teal-500' : 'ring-1 ring-slate-200'
       }`}
     >
-      <button type="button" onClick={onSelect} className="block w-full px-4 py-3 text-left hover:bg-slate-50/70">
-        <div className="flex items-center justify-between gap-2">
-          <p className="truncate text-sm font-semibold text-slate-900">{rota.entregadorNome}</p>
-          <RotaStatusBadge status={rota.status} />
-        </div>
-        <p className="mt-0.5 text-xs text-slate-500">
-          {rota.paradas.length} parada{rota.paradas.length === 1 ? '' : 's'} · ~{rota.duracaoEstimadaMin} min
-          {rota.status !== 'planejada' && ` · ${concluidas} entregue${concluidas === 1 ? '' : 's'}`}
-        </p>
-      </button>
+      <div className="flex items-center">
+        <button type="button" onClick={onSelect} className="min-w-0 flex-1 px-4 py-3 text-left hover:bg-slate-50/70">
+          <div className="flex items-center justify-between gap-2">
+            <p className="truncate text-sm font-semibold text-slate-900">{rota.entregadorNome}</p>
+            <RotaStatusBadge status={rota.status} />
+          </div>
+          <p className="mt-0.5 text-xs text-slate-500">
+            {rota.paradas.length} parada{rota.paradas.length === 1 ? '' : 's'} · ~{rota.duracaoEstimadaMin} min
+            {rota.status !== 'planejada' && ` · ${concluidas} entregue${concluidas === 1 ? '' : 's'}`}
+          </p>
+        </button>
+        {selecionada && (
+          <button
+            type="button"
+            onClick={aoPedirExclusao}
+            title="Excluir rota"
+            aria-label={`Excluir rota de ${rota.entregadorNome}`}
+            className="mr-3 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-slate-300 transition-colors hover:bg-rose-50 hover:text-rose-600"
+          >
+            <IconTrash className="h-4 w-4" />
+          </button>
+        )}
+      </div>
 
       {selecionada && (
         <ol className="divide-y divide-slate-100 border-t border-slate-100">
@@ -427,6 +450,7 @@ function PlanejarRotaModal({
 export function RotasPage() {
   const [data, setData] = useState(hojeISO);
   const { rotas, offline } = useRotas(data);
+  const excluirRota = useExcluirRota();
   const [rotaSelecionadaId, setRotaSelecionadaId] = useState<string | null>(null);
   const [modalAberto, setModalAberto] = useState(false);
   const [sucesso, setSucesso] = useState<string | null>(null);
@@ -467,6 +491,28 @@ export function RotasPage() {
       </div>
 
       <OfflineNotice show={offline} />
+
+      {excluirRota.isError && (
+        <div className="flex items-start justify-between gap-3 rounded-lg bg-rose-50 px-3.5 py-2.5 text-sm text-rose-700 ring-1 ring-inset ring-rose-500/30">
+          <span className="flex items-start gap-2.5">
+            <IconAlert className="mt-0.5 h-4 w-4 shrink-0" />
+            <span>
+              <strong className="font-semibold">Erro ao excluir rota</strong> —{' '}
+              {excluirRota.error instanceof Error
+                ? excluirRota.error.message
+                : 'tente novamente.'}
+            </span>
+          </span>
+          <button
+            type="button"
+            onClick={() => excluirRota.reset()}
+            className="rounded-md p-1 text-rose-600 hover:bg-rose-100"
+            aria-label="Fechar aviso"
+          >
+            <IconClose className="h-4 w-4" />
+          </button>
+        </div>
+      )}
 
       {sucesso && (
         <div className="flex items-start justify-between gap-3 rounded-lg bg-emerald-50 px-3.5 py-2.5 text-sm text-emerald-800 ring-1 ring-inset ring-emerald-500/30">
@@ -509,6 +555,7 @@ export function RotasPage() {
               rota={rota}
               selecionada={rotaSelecionada?.id === rota.id}
               onSelect={() => setRotaSelecionadaId(rota.id)}
+              onExcluir={() => excluirRota.mutate(rota.id)}
             />
           ))}
 
