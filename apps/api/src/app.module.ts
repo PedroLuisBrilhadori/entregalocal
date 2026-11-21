@@ -7,6 +7,7 @@ import { EntregadoresModule } from './modules/entregadores/entregadores.module';
 import { TelemetriaModule } from './modules/telemetria/telemetria.module';
 import { RoteirizacaoModule } from './modules/roteirizacao/roteirizacao.module';
 import { GeocodingModule } from './modules/geocoding/geocoding.module';
+import { IntegracoesModule } from './modules/integracoes/integracoes.module';
 
 @Module({
   imports: [
@@ -28,6 +29,7 @@ import { GeocodingModule } from './modules/geocoding/geocoding.module';
     TelemetriaModule,
     RoteirizacaoModule,
     GeocodingModule,
+    IntegracoesModule,
   ],
 })
 export class AppModule {}
