@@ -112,6 +112,23 @@ async function main() {
     console.log(`seed: chave de integração dev criada (X-API-Key: ${CHAVE_DEV})`);
   }
 
+  // usuário demo do dashboard (dev) — demo@entregalocal / demo1234
+  const { default: bcrypt } = await import('bcryptjs');
+  const Usuario = (await import('./entities/usuario.entity')).Usuario;
+  const usuarios = dataSource.getRepository(Usuario);
+  if (!(await usuarios.findOneBy({ email: 'demo@entregalocal.com' }))) {
+    await usuarios.save(
+      usuarios.create({
+        empresaId: EMPRESA_DEMO_ID,
+        nome: 'Demo Pão Quente',
+        email: 'demo@entregalocal.com',
+        senhaHash: await bcrypt.hash('demo1234', 10),
+        papel: 'admin',
+      }),
+    );
+    console.log('seed: usuário demo criado (demo@entregalocal.com / demo1234)');
+  }
+
   console.log('seed: concluída (idempotente)');
   await dataSource.destroy();
 }

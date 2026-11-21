@@ -11,6 +11,7 @@ import { IntegracoesModule } from './modules/integracoes/integracoes.module';
 import { PublicoModule } from './modules/publico/publico.module';
 import { DespachoModule } from './modules/despacho/despacho.module';
 import { ApiRotasModule } from './modules/api-rotas/api-rotas.module';
+import { AuthModule } from './modules/auth/auth.module';
 
 @Module({
   imports: [
@@ -36,6 +37,7 @@ import { ApiRotasModule } from './modules/api-rotas/api-rotas.module';
     PublicoModule,
     DespachoModule,
     ApiRotasModule,
+    AuthModule,
   ],
 })
 export class AppModule {}

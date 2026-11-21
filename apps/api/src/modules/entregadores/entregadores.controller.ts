@@ -1,5 +1,6 @@
 import {
   Body,
+  UseGuards,
   Controller,
   Get,
   HttpCode,
@@ -8,6 +9,7 @@ import {
   Patch,
   Post,
 } from '@nestjs/common';
+import { PosseEmpresaGuard } from '../auth/posse-empresa.guard';
 import { EntregadoresService } from './entregadores.service';
 import {
   AtualizarStatusEntregadorDto,
@@ -17,6 +19,7 @@ import {
 } from './dtos/entregador.dto';
 
 @Controller()
+@UseGuards(PosseEmpresaGuard)
 export class EntregadoresController {
   constructor(private readonly service: EntregadoresService) {}
 

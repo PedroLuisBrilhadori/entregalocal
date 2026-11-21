@@ -1,6 +1,7 @@
 import {
   BadRequestException,
   Body,
+  UseGuards,
   Controller,
   Get,
   HttpCode,
@@ -9,6 +10,7 @@ import {
   Patch,
   Post,
 } from '@nestjs/common';
+import { PosseEmpresaGuard } from '../auth/posse-empresa.guard';
 import type { PedidoStatus } from '../../database/entities/pedido.entity';
 import { PedidosService } from './pedidos.service';
 import { AtualizarStatusPedidoDto, CriarPedidoDto } from './dtos/pedido.dto';
@@ -23,6 +25,7 @@ const STATUS_VALIDOS = [
 ] as const satisfies readonly PedidoStatus[];
 
 @Controller()
+@UseGuards(PosseEmpresaGuard)
 export class PedidosController {
   constructor(private readonly service: PedidosService) {}
 
