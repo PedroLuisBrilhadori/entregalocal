@@ -1,5 +1,7 @@
-import { NavLink, Outlet } from 'react-router';
+import { NavLink, Outlet, useNavigate } from 'react-router';
 import type { ComponentType } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
+import { useSessao } from '../api/auth';
 import { EMPRESA_DEMO_NOME } from '../api/mock';
 import {
   IconDashboard,
@@ -25,9 +27,22 @@ const NAV: ItemNav[] = [
 
 /**
  * Layout do dashboard: sidebar escura fixa (colapsa p/ só ícones em <768px),
- * topbar com a empresa demo e o conteúdo claro.
+ * topbar com a empresa ativa (da sessão ou demo) e o conteúdo claro.
  */
 export function Layout() {
+  const navigate = useNavigate();
+  const queryClient = useQueryClient();
+  const { empresa, logado, sair } = useSessao();
+
+  const nomeEmpresa = empresa?.nome ?? EMPRESA_DEMO_NOME;
+  const demo = !logado;
+
+  function aoSair() {
+    sair();
+    queryClient.clear(); // cache da sessão não vaza pro modo demo
+    navigate('/login');
+  }
+
   return (
     <div className="min-h-screen bg-slate-100 text-slate-900">
       <aside className="fixed inset-y-0 left-0 z-40 flex w-16 flex-col bg-slate-900 md:w-56">
@@ -65,20 +80,47 @@ export function Layout() {
 
         <div className="hidden border-t border-slate-800 px-4 py-3 text-[11px] leading-relaxed text-slate-500 md:block">
           piloto Cravinhos/SP
-          <br />
-          dados de demonstração
+          {demo && (
+            <>
+              <br />
+              dados de demonstração
+            </>
+          )}
         </div>
       </aside>
 
       <div className="flex min-h-screen flex-col pl-16 md:pl-56">
-        <header className="sticky top-0 z-30 flex h-14 items-center justify-between border-b border-slate-200 bg-white px-4 md:px-6">
-          <div className="flex items-center gap-2.5">
-            <span className="text-sm font-semibold text-slate-900">{EMPRESA_DEMO_NOME}</span>
-            <span className="rounded-full bg-teal-50 px-2 py-0.5 text-[11px] font-semibold text-teal-700 ring-1 ring-inset ring-teal-500/30">
-              demo
-            </span>
-          </div>
+        <header className="sticky top-0 z-30 flex h-14 items-center justify-between gap-3 border-b border-slate-200 bg-white px-4 md:px-6">
           <span className="hidden text-xs text-slate-500 sm:block">Piloto · Cravinhos/SP</span>
+
+          <div className="flex min-w-0 items-center gap-3">
+            <div className="flex min-w-0 items-center gap-2.5">
+              <span className="truncate text-sm font-semibold text-slate-900" title={nomeEmpresa}>
+                {nomeEmpresa}
+              </span>
+              {demo && (
+                <span className="shrink-0 rounded-full bg-teal-50 px-2 py-0.5 text-[11px] font-semibold text-teal-700 ring-1 ring-inset ring-teal-500/30">
+                  demo
+                </span>
+              )}
+            </div>
+            {logado ? (
+              <button
+                type="button"
+                onClick={aoSair}
+                className="shrink-0 rounded-lg px-3 py-1.5 text-sm font-medium text-slate-600 transition-colors hover:bg-slate-100 hover:text-slate-900"
+              >
+                Sair
+              </button>
+            ) : (
+              <NavLink
+                to="/login"
+                className="shrink-0 rounded-lg bg-teal-600 px-3 py-1.5 text-sm font-semibold text-white transition-colors hover:bg-teal-700"
+              >
+                Entrar
+              </NavLink>
+            )}
+          </div>
         </header>
 
         <main className="flex-1 p-4 md:p-6">

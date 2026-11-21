@@ -1,3 +1,4 @@
+import { empresaAtiva, tokenAtual } from './auth';
 import type {
   AcompanharPedido,
   CriarEntregadorDto,
@@ -13,7 +14,8 @@ import type {
   RotaApi,
 } from './types';
 
-/** Empresa fixa do piloto Cravinhos/SP (multi-tenant vem no auth da fase 2). */
+/** Empresa do piloto Cravinhos/SP — fallback quando não há sessão logada
+ *  (modo demonstração). */
 export const EMPRESA_DEMO_ID = '00000000-0000-4000-8000-000000000001';
 
 /** Origem fixa das rotas da empresa demo (centro de Cravinhos/SP).
@@ -22,13 +24,23 @@ export const ORIGEM_DEMO = { lat: -21.3403, lon: -47.7292 };
 
 const API_URL = import.meta.env.VITE_API_URL ?? 'http://localhost:3000';
 
+/** id da empresa ativa: da sessão logada, ou a demo quando deslogado.
+ *  Consultado NA HORA da chamada (a sessão pode mudar a qualquer momento na
+ *  vida da aba) — por isso os métodos do `api` chamam esta função, não uma
+ *  constante avaliada em carga de módulo. */
+function empresaIdAtual(): string {
+  return empresaAtiva() ?? EMPRESA_DEMO_ID;
+}
+
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   let res: Response;
+  const token = tokenAtual(); // Authorization é opcional na API — só envia logado
   try {
     res = await fetch(`${API_URL}${path}`, {
       ...init,
       headers: {
         'Content-Type': 'application/json',
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
         ...(init?.headers as Record<string, string> | undefined),
       },
     });
@@ -55,20 +67,20 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
 export const api = {
   pedidos: {
     /** GET /empresas/:empresaId/pedidos */
-    list: () => request<Pedido[]>(`/empresas/${EMPRESA_DEMO_ID}/pedidos`),
+    list: () => request<Pedido[]>(`/empresas/${empresaIdAtual()}/pedidos`),
     /** POST /empresas/:empresaId/pedidos */
     create: (dto: CriarPedidoDto) =>
-      request<Pedido>(`/empresas/${EMPRESA_DEMO_ID}/pedidos`, {
+      request<Pedido>(`/empresas/${empresaIdAtual()}/pedidos`, {
         method: 'POST',
         body: JSON.stringify(dto),
       }),
   },
   entregadores: {
     /** GET /empresas/:empresaId/entregadores */
-    list: () => request<Entregador[]>(`/empresas/${EMPRESA_DEMO_ID}/entregadores`),
+    list: () => request<Entregador[]>(`/empresas/${empresaIdAtual()}/entregadores`),
     /** POST /empresas/:empresaId/entregadores */
     create: (dto: CriarEntregadorDto) =>
-      request<Entregador>(`/empresas/${EMPRESA_DEMO_ID}/entregadores`, {
+      request<Entregador>(`/empresas/${empresaIdAtual()}/entregadores`, {
         method: 'POST',
         body: JSON.stringify(dto),
       }),
@@ -77,7 +89,7 @@ export const api = {
     /** GET /empresas/:empresaId/rotas?data=YYYY-MM-DD (sem data = todas) */
     list: (data?: string) =>
       request<RotaApi[]>(
-        `/empresas/${EMPRESA_DEMO_ID}/rotas${data ? `?data=${data}` : ''}`,
+        `/empresas/${empresaIdAtual()}/rotas${data ? `?data=${data}` : ''}`,
       ),
     /** POST /rotas/planejar — sequencia os pedidos de UM entregador */
     planejar: (dto: PlanejarRotaDto) =>

@@ -2,6 +2,8 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { Component, lazy, Suspense, type ErrorInfo, type ReactNode } from 'react';
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router';
 import { Layout } from './components/Layout';
+import { useValidarSessaoNaCarga } from './api/auth';
+import { AuthCallbackPage } from './pages/AuthCallbackPage';
 import { DashboardPage } from './pages/DashboardPage';
 import { EntregadoresPage } from './pages/EntregadoresPage';
 import { LoginPage } from './pages/LoginPage';
@@ -68,12 +70,20 @@ const queryClient = new QueryClient({
 });
 
 export default function App() {
+  // token sem me na carga (sessão pela metade) → valida com GET /auth/me;
+  // 401 limpa o storage silenciosamente e segue em modo demo.
+  useValidarSessaoNaCarga();
+
   return (
     <QueryClientProvider client={queryClient}>
       <ErrorBoundary>
         <BrowserRouter>
           <Routes>
           <Route path="/login" element={<LoginPage />} />
+
+          {/* Fim do fluxo SSO — o backend da API redireciona para cá com
+              ?token=<jwt> (ou ?erro=). Fora do Layout: tela standalone. */}
+          <Route path="/auth-callback" element={<AuthCallbackPage />} />
 
           {/* Acompanhamento público do cliente final — FORA do Layout do
               dashboard: sem sidebar/topbar/login, página standalone
