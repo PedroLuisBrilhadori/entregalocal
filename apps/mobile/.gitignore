@@ -1,0 +1,18 @@
+# Gradle / Kotlin
+.gradle/
+build/
+.kotlin/
+local.properties
+
+# IDE
+.idea/
+*.iml
+.vscode/
+
+# Kotlin/Native e pods (iOS fase 2)
+shared/build/
+iosApp/Pods/
+iosApp/*.xcodeproj/xcuserdata/
+
+# SO
+.DS_Store

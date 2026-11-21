@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <!-- Permissões do rastreio econômico (docs/concepcao.md §5), declaradas
+         já no esqueleto para o fluxo de consentimento ficar visível desde o
+         dia 1. Nada delas é exercido nesta fase — os eventos de tracking
+         chegam simulados pela UI; FusedLocation/Geofencing/ActivityRecognition
+         entram com o foreground service na próxima fase. -->
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_LOCATION" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <uses-permission android:name="android.permission.ACTIVITY_RECOGNITION" />
+
+    <application
+        android:label="@string/app_name"
+        android:supportsRtl="true"
+        android:theme="@style/Theme.Entregalocal">
+
+        <!-- Sem android:icon de propósito: ainda não há mipmaps (esqueleto) e o
+             AGP não exige o atributo — o launcher usa o ícone default do sistema.
+             Adicionar junto com os ícones reais. -->
+
+        <activity
+            android:name=".MainActivity"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+    </application>
+
+</manifest>
