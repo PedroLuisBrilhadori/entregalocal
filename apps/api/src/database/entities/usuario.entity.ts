@@ -7,9 +7,9 @@ import {
 } from 'typeorm';
 
 /**
- * Usuário do dashboard (dono/operador da loja). Senha sempre como hash
- * bcrypt — nunca em texto. Papel para diferenciar dono x funcionário
- * (fase 2 usa permissões; hoje só 'admin').
+ * Usuário do dashboard (dono/operador da loja). Identidade vem do SSO
+ * (Authentik) via OIDC — o campo senhaHash ficou obsoleto no primeiro
+ * dia (autenticação local foi substituída pelo provedor; guardado '(sso)').
  */
 @Entity('usuarios')
 @Index(['email'], { unique: true })
@@ -28,6 +28,10 @@ export class Usuario {
 
   @Column({ type: 'varchar', length: 100 })
   senhaHash!: string;
+
+  /** id do usuário no provedor SSO (Authentik) — liga o login à identidade */
+  @Column({ type: 'varchar', length: 100, nullable: true })
+  providerSub?: string | null;
 
   @Column({ type: 'varchar', length: 20, default: 'admin' })
   papel!: string;
