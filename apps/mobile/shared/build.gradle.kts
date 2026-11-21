@@ -1,6 +1,7 @@
 plugins {
     alias(libs.plugins.kotlin.multiplatform)
     alias(libs.plugins.kotlin.serialization)
+    alias(libs.plugins.kotlin.cocoapods)
     alias(libs.plugins.android.library)
 }
 
@@ -16,6 +17,19 @@ kotlin {
     iosArm64()
     // jvm para rodar os testes da policy rápido no host (gradle :shared:jvmTest)
     jvm()
+
+    // app iOS consome este módulo via CocoaPods (pod 'shared') — podspec
+    // gerado aqui; integração no ios/README.md
+    cocoapods {
+        version = "0.1.0"
+        summary = "entregalocal shared — tracking policy + domain + API client"
+        homepage = "https://github.com/PedroLuisBrilhadori"
+        ios.deploymentTarget = "16.0"
+        framework {
+            baseName = "shared"
+            isStatic = true
+        }
+    }
 
     sourceSets {
         commonMain.dependencies {
