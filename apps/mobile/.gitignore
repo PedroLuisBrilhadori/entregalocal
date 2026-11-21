@@ -9,10 +9,14 @@ local.properties
 *.iml
 .vscode/
 
-# Kotlin/Native e pods (iOS fase 2)
+# Kotlin/Native e pods (iOS)
 shared/build/
-iosApp/Pods/
-iosApp/*.xcodeproj/xcuserdata/
+ios/Pods/
+# Gerados por xcodegen/pod install a partir de project.yml + Podfile — regenerar no Mac
+ios/*.xcodeproj/
+ios/*.xcworkspace/
+ios/DerivedData/
+xcuserdata/
 
 # SO
 .DS_Store
