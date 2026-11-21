@@ -1,0 +1,119 @@
+{
+ "resumo": {
+  "total": 12,
+  "por_grupo": {
+   "comida": 7,
+   "outros": 5
+  },
+  "por_categoria": {
+   "fast_food": 2,
+   "shop:supermarket": 2,
+   "shop:convenience": 1,
+   "shop:hardware": 1,
+   "shop:pet": 1,
+   "shop:bakery": 1,
+   "fuel": 1,
+   "shop:clothes": 1,
+   "restaurant": 1,
+   "shop:florist": 1
+  }
+ },
+ "comercios": [
+  {
+   "nome": "AGB",
+   "lat": -21.348472,
+   "lon": -47.727573,
+   "categoria": "shop:hardware",
+   "grupo": "outros",
+   "telefone": null
+  },
+  {
+   "nome": "Auto Posto Comercial Pagano",
+   "lat": -21.336033,
+   "lon": -47.726483,
+   "categoria": "fuel",
+   "grupo": "outros",
+   "telefone": null
+  },
+  {
+   "nome": "Bom Dia",
+   "lat": -21.348825,
+   "lon": -47.728265,
+   "categoria": "shop:bakery",
+   "grupo": "comida",
+   "telefone": null
+  },
+  {
+   "nome": "Lissa Moda Infantil",
+   "lat": -21.340537,
+   "lon": -47.732649,
+   "categoria": "shop:clothes",
+   "grupo": "outros",
+   "telefone": "+55 1699291-2100"
+  },
+  {
+   "nome": "Local Supermercado",
+   "lat": -21.335994,
+   "lon": -47.731834,
+   "categoria": "shop:supermarket",
+   "grupo": "comida",
+   "telefone": null
+  },
+  {
+   "nome": "Mialich",
+   "lat": -21.337652,
+   "lon": -47.739569,
+   "categoria": "shop:supermarket",
+   "grupo": "comida",
+   "telefone": null
+  },
+  {
+   "nome": "Nostra Massa Pizzaria",
+   "lat": -21.339985,
+   "lon": -47.730253,
+   "categoria": "restaurant",
+   "grupo": "comida",
+   "telefone": null
+  },
+  {
+   "nome": "Pescão",
+   "lat": -21.348563,
+   "lon": -47.727833,
+   "categoria": "shop:pet",
+   "grupo": "outros",
+   "telefone": null
+  },
+  {
+   "nome": "Pronta Flora Garden Brasil",
+   "lat": -21.321265,
+   "lon": -47.734065,
+   "categoria": "shop:florist",
+   "grupo": "outros",
+   "telefone": "+55 16 3951 2566"
+  },
+  {
+   "nome": "Ramos Mercearia",
+   "lat": -21.34836,
+   "lon": -47.730196,
+   "categoria": "shop:convenience",
+   "grupo": "comida",
+   "telefone": null
+  },
+  {
+   "nome": "Texas Bar E choperia",
+   "lat": -21.331773,
+   "lon": -47.735605,
+   "categoria": "fast_food",
+   "grupo": "comida",
+   "telefone": null
+  },
+  {
+   "nome": "Zéu-Zéu Lanches",
+   "lat": -21.349467,
+   "lon": -47.730331,
+   "categoria": "fast_food",
+   "grupo": "comida",
+   "telefone": null
+  }
+ ]
+}
