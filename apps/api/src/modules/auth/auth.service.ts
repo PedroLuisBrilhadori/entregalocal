@@ -36,6 +36,11 @@ export class AuthService {
     );
   }
 
+  /** SSRF-guard: issuer só pode ser http(s) — config de admin, mas valida */
+  private get issuerValido(): boolean {
+    return /^https?:\/\//.test(process.env.AUTHENTIK_ISSUER ?? '');
+  }
+
   private get webUrl(): string {
     return process.env.WEB_URL ?? 'http://localhost:5173';
   }
@@ -180,7 +185,7 @@ export class AuthService {
   }
 
   private async discoveryDoc(): Promise<DiscoveryDoc> {
-    if (!this.configurado) {
+    if (!this.configurado || !this.issuerValido) {
       throw new UnauthorizedException('SSO não configurado (AUTHENTIK_*)');
     }
     const agora = Date.now();

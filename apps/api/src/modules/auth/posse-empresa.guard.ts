@@ -28,9 +28,9 @@ export class PosseEmpresaGuard implements CanActivate {
   constructor(private readonly jwt: JwtService) {}
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
-    const req = context
-      .switchToHttp()
-      .getRequest<RequisicaoComToken & { params?: Record<string, string> }>();
+    const req = context.switchToHttp().getRequest<
+      RequisicaoComToken & { params?: Record<string, string>; body?: { empresaId?: string } }
+    >();
     const header = req.headers.authorization;
     if (!header?.startsWith('Bearer ')) return true; // modo demo
 
@@ -43,9 +43,14 @@ export class PosseEmpresaGuard implements CanActivate {
     req.usuarioId = payload.sub;
     req.tokenEmpresaId = payload.empresaId;
 
+    // posse no PATH (/empresas/:empresaId/...) e no BODY (planejar, lote,
+    // despacho — empresaId vem no corpo, não na rota)
     const empresaRota = req.params?.empresaId;
-    if (empresaRota && payload.empresaId && empresaRota !== payload.empresaId) {
-      throw new ForbiddenException('recurso de outra empresa');
+    const empresaBody = req.body?.empresaId;
+    for (const alvo of [empresaRota, empresaBody]) {
+      if (alvo && payload.empresaId && alvo !== payload.empresaId) {
+        throw new ForbiddenException('recurso de outra empresa');
+      }
     }
     return true;
   }

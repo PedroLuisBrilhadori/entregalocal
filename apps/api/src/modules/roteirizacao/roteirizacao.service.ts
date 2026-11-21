@@ -2,6 +2,7 @@ import {
   BadRequestException,
   Injectable,
   Logger,
+  ForbiddenException,
   NotFoundException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
@@ -174,7 +175,10 @@ export class RoteirizacaoService {
    * sequência do ciclo de vida): aqui o efeito final é o que importa, e
    * repetir a chamada não muda nada (404 na segunda).
    */
-  async excluir(id: string): Promise<{
+  async excluir(
+    id: string,
+    opts?: { empresaPermitida?: string },
+  ): Promise<{
     id: string;
     excluida: boolean;
     pedidosRevertidos: number;
@@ -185,6 +189,10 @@ export class RoteirizacaoService {
     });
     if (!rota) {
       throw new NotFoundException(`rota ${id} não encontrada`);
+    }
+    // posse: logado só exclui rota da própria empresa (modo demo = sem checagem)
+    if (opts?.empresaPermitida && rota.empresaId !== opts.empresaPermitida) {
+      throw new ForbiddenException('recurso de outra empresa');
     }
 
     const pedidoIds = (rota.paradas ?? []).map((p) => p.pedidoId);

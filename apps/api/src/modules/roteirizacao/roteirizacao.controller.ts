@@ -1,4 +1,15 @@
-import { Body, Controller, Delete, HttpCode, Param, ParseUUIDPipe, Post } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Delete,
+  HttpCode,
+  Param,
+  ParseUUIDPipe,
+  Post,
+  Req,
+  UseGuards,
+} from '@nestjs/common';
+import { PosseEmpresaGuard, type RequisicaoComToken } from '../auth/posse-empresa.guard';
 import { RoteirizacaoService } from './roteirizacao.service';
 import { PlanejarRotaDto } from './dtos/planejar-rota.dto';
 import { PlanejarLoteDto } from './dtos/planejar-lote.dto';
@@ -35,7 +46,13 @@ export class RoteirizacaoController {
 
   /** exclui a rota — pedidos das paradas voltam p/ 'criado' (reposição) */
   @Delete(':id')
-  excluir(@Param('id', ParseUUIDPipe) id: string) {
-    return this.service.excluir(id);
+  @UseGuards(PosseEmpresaGuard)
+  excluir(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Req() req: RequisicaoComToken,
+  ) {
+    return this.service.excluir(id, {
+      empresaPermitida: req.tokenEmpresaId,
+    });
   }
 }
