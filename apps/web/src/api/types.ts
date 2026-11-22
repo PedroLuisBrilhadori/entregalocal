@@ -149,6 +149,83 @@ export interface ExcluirRotaResultado {
 }
 
 // ---------------------------------------------------------------------------
+// Captura por foto + modo/plano (apps/api/src/modules/captura) — mesma API
+// para loja e motorista de marketplace, layouts distintos no web.
+// ---------------------------------------------------------------------------
+
+/** modo da conta: 'loja' = comerciante com motoboys; 'motorista' = entrega
+ *  para marketplaces e usa a ferramenta pra si (captura o lote por foto). */
+export type ModoEmpresa = 'loja' | 'motorista';
+
+export type PlanoTipo = 'teste' | 'diario' | 'semanal' | 'mensal';
+
+/** GET /empresas/:empresaId/modo-plano */
+export interface ModoPlano {
+  modo: ModoEmpresa;
+  planoTipo: PlanoTipo;
+  planoValidoAte: string | null;
+  planoAtivo: boolean;
+}
+
+/** GET /captura/status — saúde do OCR no servidor */
+export interface CapturaStatus {
+  ocr: boolean;
+}
+
+/** entrega extraída da foto (POST /captura/foto) — lat null = quem confirma
+ *  precisa editar o endereço e buscar a coordenada no mapa. */
+export interface RascunhoCaptura {
+  nome: string | null;
+  endereco: string;
+  /** trecho do texto OCR de onde o rascunho saiu (prova p/ conferência) */
+  bruto: string;
+  lat: number | null;
+  lon: number | null;
+}
+
+/** POST /captura/foto — resultado */
+export interface CapturaFotoResultado {
+  textoOcr: string;
+  rascunhos: RascunhoCaptura[];
+}
+
+/** POST /captura/confirmar — rascunho já editado na UI */
+export interface RascunhoConfirmarDto {
+  nome?: string | null;
+  endereco: string;
+  telefone?: string | null;
+  lat?: number | null;
+  lon?: number | null;
+  valorCobrar?: number | null;
+}
+
+/** POST /captura/confirmar — body */
+export interface CapturaConfirmarDto {
+  empresaId: string;
+  rascunhos: RascunhoConfirmarDto[];
+  /** planejar a rota na confirmação (1 clique do lote à rota) */
+  planejar?: boolean;
+  entregadorId?: string;
+  estrategia?: 'heuristica' | 'otima';
+}
+
+/** rota criada junto com os pedidos (planejar: true) */
+export interface RotaCaptura {
+  rotaId: string;
+  /** sequência ordenada de pedidoIds após a otimização */
+  ordem: string[];
+  duracaoMin: number;
+}
+
+/** POST /captura/confirmar — resultado */
+export interface CapturaConfirmarResultado {
+  pedidosCriados: string[];
+  rota?: RotaCaptura;
+  /** rascunhos que não viraram pedido (ex.: sem coordenada) */
+  ignorados: number;
+}
+
+// ---------------------------------------------------------------------------
 // Acompanhamento público (GET /publico/pedidos/:pedidoId/acompanhar) — link
 // que o comércio envia por WhatsApp; sem login, o UUID do pedido é o segredo.
 // ---------------------------------------------------------------------------

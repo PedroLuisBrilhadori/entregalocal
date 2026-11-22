@@ -155,6 +155,33 @@ export function IconAlert({ className }: IconProps) {
   );
 }
 
+/** Câmera — captura do lote por foto (modo motorista / "adicionar por foto"). */
+export function IconCamera({ className }: IconProps) {
+  return (
+    <svg {...base(className)}>
+      <path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3Z" />
+      <circle cx="12" cy="13" r="3" />
+    </svg>
+  );
+}
+
+/** Sol — "Meu dia", a home do motorista. */
+export function IconSol({ className }: IconProps) {
+  return (
+    <svg {...base(className)}>
+      <circle cx="12" cy="12" r="4" />
+      <path d="M12 2v2" />
+      <path d="M12 20v2" />
+      <path d="m4.93 4.93 1.41 1.41" />
+      <path d="m17.66 17.66 1.41 1.41" />
+      <path d="M2 12h2" />
+      <path d="M20 12h2" />
+      <path d="m6.34 17.66-1.41 1.41" />
+      <path d="m19.07 4.93-1.41 1.41" />
+    </svg>
+  );
+}
+
 export function IconLogo({ className }: IconProps) {
   return (
     <svg className={className ?? 'h-7 w-7'} viewBox="0 0 24 24" aria-hidden="true">

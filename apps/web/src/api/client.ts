@@ -27,12 +27,14 @@ const API_URL = import.meta.env.VITE_API_URL ?? 'http://localhost:3000';
 /** id da empresa ativa: da sessão logada, ou a demo quando deslogado.
  *  Consultado NA HORA da chamada (a sessão pode mudar a qualquer momento na
  *  vida da aba) — por isso os métodos do `api` chamam esta função, não uma
- *  constante avaliada em carga de módulo. */
-function empresaIdAtual(): string {
+ *  constante avaliada em carga de módulo. (Exportada p/ o client de captura
+ *  reusar a mesma resolução de tenant.) */
+export function empresaIdAtual(): string {
   return empresaAtiva() ?? EMPRESA_DEMO_ID;
 }
 
-async function request<T>(path: string, init?: RequestInit): Promise<T> {
+/** Wrapper de fetch compartilhado (client de captura reusa o mesmo). */
+export async function request<T>(path: string, init?: RequestInit): Promise<T> {
   let res: Response;
   const token = tokenAtual(); // Authorization é opcional na API — só envia logado
   try {

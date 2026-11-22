@@ -4,10 +4,11 @@ import { useCriarPedido, usePedidos } from '../hooks/queries';
 import { api } from '../api/client';
 import type { GeocodingResultado, Pedido, PedidoStatus } from '../api/types';
 import { formatBRL, formatDataHora } from '../lib/format';
+import { CapturaFoto } from '../components/CapturaFoto';
 import { Modal } from '../components/Modal';
 import { OfflineNotice } from '../components/OfflineNotice';
 import { PedidoStatusBadge } from '../components/StatusBadge';
-import { IconCheck, IconLink, IconPlus } from '../components/icons';
+import { IconCamera, IconCheck, IconLink, IconPlus } from '../components/icons';
 
 const inputCls =
   'w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-teal-500 focus:outline-none focus:ring-2 focus:ring-teal-500/30';
@@ -271,6 +272,7 @@ const STATUS_FILTRO: Array<{ valor: PedidoStatus | 'todos'; label: string }> = [
 export function PedidosPage() {
   const { pedidos, offline } = usePedidos();
   const [modalAberto, setModalAberto] = useState(false);
+  const [modalFotoAberto, setModalFotoAberto] = useState(false);
   const [copiadoId, setCopiadoId] = useState<string | null>(null);
   const [filtro, setFiltro] = useState<PedidoStatus | 'todos'>('todos');
 
@@ -296,14 +298,24 @@ export function PedidosPage() {
           <h1 className="text-xl font-semibold tracking-tight text-slate-900">Pedidos</h1>
           <p className="text-sm text-slate-500">{pedidos.length} pedidos cadastrados</p>
         </div>
-        <button
-          type="button"
-          onClick={() => setModalAberto(true)}
-          className="inline-flex items-center gap-2 rounded-lg bg-teal-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-teal-700"
-        >
-          <IconPlus className="h-4 w-4" />
-          Novo pedido
-        </button>
+        <div className="flex flex-wrap gap-2">
+          <button
+            type="button"
+            onClick={() => setModalFotoAberto(true)}
+            className="inline-flex items-center gap-2 rounded-lg bg-white px-4 py-2.5 text-sm font-semibold text-teal-700 shadow-sm ring-1 ring-slate-200 transition-colors hover:bg-teal-50"
+          >
+            <IconCamera className="h-4 w-4" />
+            Adicionar por foto
+          </button>
+          <button
+            type="button"
+            onClick={() => setModalAberto(true)}
+            className="inline-flex items-center gap-2 rounded-lg bg-teal-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-teal-700"
+          >
+            <IconPlus className="h-4 w-4" />
+            Novo pedido
+          </button>
+        </div>
       </div>
 
       <OfflineNotice show={offline} />
@@ -419,6 +431,16 @@ export function PedidosPage() {
       </div>
 
       <NovoPedidoModal open={modalAberto} onClose={() => setModalAberto(false)} />
+
+      {/* Mesmo CapturaFoto do motorista — a loja também prefere fotografar a
+          comanda a digitar pedido por pedido. */}
+      <Modal
+        open={modalFotoAberto}
+        title="Adicionar pedidos por foto"
+        onClose={() => setModalFotoAberto(false)}
+      >
+        <CapturaFoto />
+      </Modal>
     </div>
   );
 }

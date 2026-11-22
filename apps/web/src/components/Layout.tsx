@@ -3,12 +3,14 @@ import type { ComponentType } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { useSessao } from '../api/auth';
 import { EMPRESA_DEMO_NOME } from '../api/mock';
+import { useLayoutMotorista } from '../hooks/useModo';
 import {
   IconDashboard,
   IconEntregadores,
   IconLogo,
   IconPedidos,
   IconRotas,
+  IconSol,
 } from './icons';
 
 interface ItemNav {
@@ -18,21 +20,33 @@ interface ItemNav {
   end?: boolean;
 }
 
-const NAV: ItemNav[] = [
+/** Nav da loja (comerciante): dashboard completo de gestão. */
+const NAV_LOJA: ItemNav[] = [
   { to: '/', label: 'Dashboard', icon: IconDashboard, end: true },
   { to: '/pedidos', label: 'Pedidos', icon: IconPedidos },
   { to: '/rotas', label: 'Rotas', icon: IconRotas },
   { to: '/entregadores', label: 'Entregadores', icon: IconEntregadores },
 ];
 
+/** Nav do motorista (entrega p/ marketplaces): enxuta — não gerencia
+ *  entregadores nem dashboard de loja, só o próprio dia e a própria rota. */
+const NAV_MOTORISTA: ItemNav[] = [
+  { to: '/', label: 'Meu dia', icon: IconSol, end: true },
+  { to: '/rotas', label: 'Minha rota', icon: IconRotas },
+  { to: '/pedidos', label: 'Pedidos', icon: IconPedidos },
+];
+
 /**
  * Layout do dashboard: sidebar escura fixa (colapsa p/ só ícones em <768px),
- * topbar com a empresa ativa (da sessão ou demo) e o conteúdo claro.
+ * topbar com a empresa ativa (da sessão ou demo) e o conteúdo claro. Dois
+ * conjuntos de nav no mesmo código — loja × motorista (mesmas APIs).
  */
 export function Layout() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const { empresa, logado, sair } = useSessao();
+  const motorista = useLayoutMotorista();
+  const nav = motorista ? NAV_MOTORISTA : NAV_LOJA;
 
   const nomeEmpresa = empresa?.nome ?? EMPRESA_DEMO_NOME;
   const demo = !logado;
@@ -54,7 +68,7 @@ export function Layout() {
         </div>
 
         <nav className="flex-1 space-y-1 px-2 py-4 md:px-3">
-          {NAV.map(({ to, label, icon: Icon, end }) => (
+          {nav.map(({ to, label, icon: Icon, end }) => (
             <NavLink
               key={to}
               to={to}

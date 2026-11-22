@@ -2,6 +2,7 @@ import type { ComponentType } from 'react';
 import { useEntregadores, usePedidos } from '../hooks/queries';
 import { MOCK_TEMPO_MEDIO_MIN, mockBaterias } from '../api/mock';
 import { ehHoje } from '../lib/format';
+import { EscolhaModo } from '../components/EscolhaModo';
 import { OfflineNotice } from '../components/OfflineNotice';
 import { PedidoStatusBadge } from '../components/StatusBadge';
 import { IconBattery, IconClock, IconPackage, IconRotas } from '../components/icons';
@@ -48,6 +49,9 @@ export function DashboardPage() {
 
   return (
     <div className="space-y-6">
+      {/* 1 pergunta, 1 vez: loja × motorista — banner discreto, some ao responder */}
+      <EscolhaModo />
+
       <div>
         <h1 className="text-xl font-semibold tracking-tight text-slate-900">Visão geral</h1>
         <p className="text-sm text-slate-500">Resumo do dia de hoje na Padaria Pão Quente.</p>

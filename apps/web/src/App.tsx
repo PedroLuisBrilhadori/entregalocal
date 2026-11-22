@@ -3,10 +3,12 @@ import { Component, lazy, Suspense, type ErrorInfo, type ReactNode } from 'react
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router';
 import { Layout } from './components/Layout';
 import { useValidarSessaoNaCarga } from './api/auth';
+import { useLayoutMotorista } from './hooks/useModo';
 import { AuthCallbackPage } from './pages/AuthCallbackPage';
 import { DashboardPage } from './pages/DashboardPage';
 import { EntregadoresPage } from './pages/EntregadoresPage';
 import { LoginPage } from './pages/LoginPage';
+import { MeuDiaPage } from './pages/MeuDiaPage';
 import { PedidosPage } from './pages/PedidosPage';
 
 /**
@@ -59,6 +61,13 @@ const AcompanharPage = lazy(() =>
   import('./pages/AcompanharPage').then((m) => ({ default: m.AcompanharPage })),
 );
 
+/** Rota index: mesma URL, dois produtos — conta 'motorista' abre "Meu dia"
+ *  (captura por foto + rota própria), conta 'loja' abre o dashboard de
+ *  gestão. Modo indefinido (demo/offline) = loja, que é o que sempre existiu. */
+function InicioPage() {
+  return useLayoutMotorista() ? <MeuDiaPage /> : <DashboardPage />;
+}
+
 const queryClient = new QueryClient({
   defaultOptions: {
     queries: {
@@ -104,7 +113,7 @@ export default function App() {
           />
 
           <Route element={<Layout />}>
-            <Route index element={<DashboardPage />} />
+            <Route index element={<InicioPage />} />
             <Route path="pedidos" element={<PedidosPage />} />
             <Route
               path="rotas"
