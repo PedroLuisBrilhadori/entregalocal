@@ -12,6 +12,7 @@ import { PublicoModule } from './modules/publico/publico.module';
 import { DespachoModule } from './modules/despacho/despacho.module';
 import { ApiRotasModule } from './modules/api-rotas/api-rotas.module';
 import { AuthModule } from './modules/auth/auth.module';
+import { CapturaModule } from './modules/captura/captura.module';
 
 @Module({
   imports: [
@@ -38,6 +39,7 @@ import { AuthModule } from './modules/auth/auth.module';
     DespachoModule,
     ApiRotasModule,
     AuthModule,
+    CapturaModule,
   ],
 })
 export class AppModule {}

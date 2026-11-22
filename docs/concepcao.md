@@ -126,6 +126,27 @@ push (hoje o TTL é local ao app).
 **Fase 3**: faturamento por entrega/assinatura, expansão Serrana/Sertãozinho
 (grafo regional), iOS, OR-Tools se restrições duras (janelas/capacidade).
 
+## 7-bis. Modos do produto e captura por foto (2026-11-21, mantenedor)
+
+**Um produto, duas lentes** — mesmas APIs (pedidos, rotas, planejamento,
+telemetria, link de acompanhamento), **layouts distintos por modo**:
+
+| | Modo `loja` | Modo `motorista` |
+|---|---|---|
+| Quem | comerciante com motoboys próprios | quem entrega p/ marketplaces (iFood/Rappi/Loggi) |
+| Entrada de pedidos | manual, integração API, foto | **FOTO do lote → OCR → endereços** |
+| Rota | planeja para os motoboys da loja | planeja pra SI (entregador próprio, 1 clique) |
+| Web | dashboard completo | "Meu dia": capturar lote, minha rota |
+| Preço | mensal | **diário e semanal** (+ teste grátis) — renda variável |
+
+Implementado: `Empresa.modo` + `planoTipo/planoValidoAte` (diário = até
+23:59; semanal = +7d) · módulo `captura` (foto base64 → tesseract pt-BR
+local [tessdata_fast no repo, sem custo/foto] → parser puro `extrairEntregas`
+[6 testes] → geocode com retry de variantes → rascunhos editáveis →
+confirmar cria pedidos + rota em 1 clique). LGPD: a foto NÃO persiste (tmp
+sempre removido). App mobile: câmera + ML Kit on-device é o próximo passo
+(a API `/captura` aceita o mesmo pipeline a partir do texto).
+
 ## 8. Decisões registradas
 
 - 2026-11-21 — nome `entregalocal` (não amarra a cidade; expansível).
@@ -151,6 +172,9 @@ push (hoje o TTL é local ao app).
   entregador o cenário A (pedido espera o retorno natural) vs B (desvio à
   matriz antes de terminar a mochila), com OSRM real, telemetria como
   posição e atraso às ETAs prometidas no score (`modules/despacho/`).
+- 2026-11-21 — **modos loja|motorista**: mesmo produto, layouts distintos,
+APIs compartilhadas; motorista de marketplace captura o lote por FOTO
+(OCR local tesseract) e roteiriza pra si; plano diário/semanal (ver §7-bis).
 - 2026-11-21 — **Routing-as-a-Service**: o mapa + roteador + TSP viram
   produto de API (`/api/v1/rota|matriz|otimizar|geocode`, X-API-Key, rate
   limit 60/min, uso contabilizado por chamada) — ver `docs/api-rotas.md`.

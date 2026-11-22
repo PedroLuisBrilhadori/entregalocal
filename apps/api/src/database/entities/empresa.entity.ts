@@ -36,6 +36,22 @@ export class Empresa {
   @Column({ type: 'boolean', default: true })
   ativo!: boolean;
 
+  /**
+   * Modo da conta (2026-11-21): 'loja' = comerciante com motoboys próprios;
+   * 'motorista' = quem entrega para marketplaces e usa a ferramenta pra si
+   * (captura por foto, rota do próprio lote). Mesmas APIs, layouts distintos.
+   */
+  @Column({ type: 'enum', enum: ['loja', 'motorista'], default: 'loja' })
+  modo!: 'loja' | 'motorista';
+
+  /** plano ativo — teste (grátis) · diário/semanal (motorista) · mensal (loja) */
+  @Column({ type: 'enum', enum: ['teste', 'diario', 'semanal', 'mensal'], default: 'teste' })
+  planoTipo!: 'teste' | 'diario' | 'semanal' | 'mensal';
+
+  /** quando o plano vence (null = teste sem prazo do piloto) */
+  @Column({ type: 'timestamptz', nullable: true })
+  planoValidoAte?: Date | null;
+
   @CreateDateColumn()
   createdAt!: Date;
 }
