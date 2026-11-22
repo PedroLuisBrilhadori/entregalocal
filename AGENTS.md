@@ -34,6 +34,7 @@ app do motoboy + roteamento OSRM. Repo próprio dentro do workspace
 | `infra/osrm/` | build do grafo de Cravinhos a partir do OSM |
 | `rotas/` | módulo ônibus (PoC): pipeline tracks GPS → traçado/paradas p/ o site transit.example.com + protocolo de coleta; logger próprio no app iOS (aba "Trajeto") |
 | `docs/concepcao.md` | documento mestre do produto (domínio, bateria, roadmap) |
+| `docs/hardware-rastreador.md` | pesquisa de hardware do rastreador embarcado (ônibus/entrega; fontes Gemini via scraper-tool, decisões abertas) |
 | `docs/artefatos/` | mapa da cidade, polígono do município, áudio/transcript da ideia |
 
 ## Comandos
