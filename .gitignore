@@ -23,6 +23,8 @@ coverage/
 # dados locais volumosos (gerados por scripts do infra/)
 infra/osrm/data/
 infra/pgdata/
+infra/authentik/pgdata/
+infra/authentik/data/
 
 # IDE / SO
 .vscode/
