@@ -124,11 +124,15 @@ def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--saida", default=str(Path(__file__).resolve().parents[1] / "tracks" / "raw"),
                     help="diretório de destino (default: tracks/raw do repo)")
+    ap.add_argument("--sufixo", default="",
+                    help="sufixo no nome (ex.: _2 — p/ gerar várias corridas p/ consolidação)")
+    ap.add_argument("--seed", type=int, default=42,
+                    help="seed do jitter (muda a corrida; default 42)")
     ap.add_argument("--check", action="store_true", help="somente plano + fixture, não escreve")
     args = ap.parse_args()
 
     destino_dir = Path(args.saida)
-    destino = destino_dir / NOME
+    destino = destino_dir / (NOME.replace(".gpx", f"{args.sufixo}.gpx"))
 
     print("PLANO (track sintético p/ teste do pipeline):")
     print(f"  [1/1] gerar {len(WAYPOINTS)} waypoints, vel {VEL_CRUZ:.0f} m/s, "
@@ -143,7 +147,7 @@ def main() -> int:
         print("✓ --check: nada escrito")
         return 0
 
-    rng = random.Random(42)  # determinístico
+    rng = random.Random(args.seed)  # determinístico por seed
     pontos = gerar_pontos(rng)
     try:
         destino_dir.mkdir(parents=True, exist_ok=True)
