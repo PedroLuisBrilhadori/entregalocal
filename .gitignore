@@ -36,3 +36,10 @@ infra/authentik/data/
 *.log
 logs/
 .~lock.*
+
+# rotas/: tracks são dado pessoal de localização (LGPD) — ficam locais
+rotas/tracks/raw/
+rotas/tracks/processados/
+
+# python (rotas/scripts)
+__pycache__/

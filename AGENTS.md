@@ -32,6 +32,7 @@ app do motoboy + roteamento OSRM. Repo próprio dentro do workspace
 | `apps/mobile/shared/.../TrackingPolicy.kt` | máquina de estados do rastreio econômico (NÃO editar sem reler a concepção §5) |
 | `infra/docker-compose.yml` | Postgres/PostGIS (:5436) + OSRM (:5001, profile `routing`) |
 | `infra/osrm/` | build do grafo de Cravinhos a partir do OSM |
+| `rotas/` | módulo ônibus (PoC): pipeline tracks GPS → traçado/paradas p/ o site transit.example.com + protocolo de coleta; logger próprio no app iOS (aba "Trajeto") |
 | `docs/concepcao.md` | documento mestre do produto (domínio, bateria, roadmap) |
 | `docs/artefatos/` | mapa da cidade, polígono do município, áudio/transcript da ideia |
 

@@ -1,0 +1,17 @@
+# OSRM self-hosted para map-matching dos tracks (fase 2 refinada).
+# Subir UMA vez e reaproveitar; o pipeline atual (ingestar_track.py) não
+# depende disso — matching é refinamento do traçado cru.
+
+services:
+  osrm:
+    image: ghcr.io/project-osrm/osrm-backend
+    container_name: rotaslocal-osrm
+    restart: unless-stopped
+    mem_limit: 1g
+    security_opt:
+      - no-new-privileges:true
+    volumes:
+      - ./data:/data
+    command: osrm-routed --algorithm mld /data/regiao.osrm
+    ports:
+      - "127.0.0.1:6050:5000"   # só local (curl do pipeline; nunca exposto)
