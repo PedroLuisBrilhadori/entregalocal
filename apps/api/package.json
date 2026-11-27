@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "description": "API entregalocal — entregas locais (piloto Cravinhos/SP)",
   "private": true,
-  "license": "UNLICENSED",
+  "license": "MIT",
   "scripts": {
     "build": "nest build",
     "dev": "nest start --watch",

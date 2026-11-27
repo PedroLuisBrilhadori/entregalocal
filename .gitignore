@@ -7,10 +7,10 @@ dist/
 build/
 *.tsbuildinfo
 
-# env
+# env (todos os variantes; .env.example é a única exceção trackeada)
 .env
-.env.local
-.env.*.local
+.env.*
+!.env.example
 
 # gradle / kotlin (apps/mobile KMP)
 .gradle/
