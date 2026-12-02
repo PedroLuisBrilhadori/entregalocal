@@ -1,12 +1,8 @@
 # Hardware — rastreador embarcado
 
 **Fonte**: pesquisa de componentes numa conversa com o Gemini
-("Projeto de Rastreador Solar para Ônibus",
-[gemini.google.com/app/04b0a227f12e7e54](https://example.com/private-chat-redacted),
-2026-11-22), exportada pelo scraper-tool:
-`~/.local/share/scraper-tool/exports/gemini/projeto-de-rastreador-solar-para-onibus-04b0a227.md`
-(cache JSON normalizado + stash cru da resposta em
-`~/.local/share/scraper-tool/cache/gemini/`). Este doc destila o conteúdo
+("Projeto de Rastreador Solar para Ônibus")
+
 técnicamente relevante para os dois rastreios do repo — nada aqui está
 comprado nem decidido.
 

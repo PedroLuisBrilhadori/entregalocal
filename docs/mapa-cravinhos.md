@@ -6,8 +6,7 @@ Fonte: OpenStreetMap (ODbL, © contribuidores). Artefatos em `artefatos/`.
 |---|---|
 | `cravinhos-mapa.png` | mapa visual da malha (1056 vias desenhadas) |
 | `osm-cidade.xml` | XML da API 0.6 com a sede urbana + entorno (bbox `-47.770,-21.375,-47.690,-21.305`) |
-| `poly.json` | polígono do município (relation OSM 297946, via Nominatim) |
-| `transcript-ideia-2026-11-21.json` | transcript do áudio de origem da ideia |
+| `poly.json` | polígono do município (relation OSM 297946, via Nominatim)  |
 | `ideia-original.ogg` | áudio original (WhatsApp, 88 s) |
 
 ## Números da cidade (malha no bbox da sede)
