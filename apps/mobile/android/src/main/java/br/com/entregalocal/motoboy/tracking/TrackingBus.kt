@@ -10,27 +10,28 @@ import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 
 /**
- * Estado observável da UI do rastreio.
+ * Observable UI state for tracking.
  *
- * `estado`/`emReserva`/`aoVivoAteMs` vêm direto da [br.com.entregalocal.shared.TrackingPolicy]
- * rodando no serviço; `log` carrega os últimos eventos aplicados e os comandos que
- * a policy emitiu (útil para conferir a máquina de estados em campo).
+ * `estado`/`emReserva`/`aoVivoAteMs` come straight from
+ * [br.com.entregalocal.shared.TrackingPolicy] running in the service; `log`
+ * holds the latest applied events and the commands emitted by the policy
+ * (useful for verifying the state machine in the field).
  */
 data class TrackingUiState(
     val jornadaAtiva: Boolean = false,
     val estado: TrackingState = TrackingState.PARADO,
     val emReserva: Boolean = false,
-    /** fração 0..1 lida do BatteryManager; null antes da primeira leitura */
+    /** 0..1 fraction read from BatteryManager; null before the first reading */
     val bateria: Float? = null,
     val pontosNaFila: Int = 0,
-    /** TTL do ao_vivo em epoch-ms (0 = sem ao_vivo ativo) */
+    /** live mode TTL in epoch-ms (0 = no active live mode) */
     val aoVivoAteMs: Long = 0,
     val log: List<String> = emptyList(),
 )
 
 /**
- * Ponte serviço → UI, sem framework de DI: o [TrackingForegroundService] é o
- * único escritor; a Activity só coleta (`collectAsState`). Singleton de processo.
+ * Service → UI bridge, without a DI framework: [TrackingForegroundService] is
+ * the sole writer; the Activity only collects (`collectAsState`). Process singleton.
  */
 object TrackingBus {
     private const val LOG_MAX = 40
@@ -41,7 +42,7 @@ object TrackingBus {
 
     fun publicar(mudanca: (TrackingUiState) -> TrackingUiState) = _state.update(mudanca)
 
-    /** Acrescenta uma linha no topo do log (sem coordenadas — LGPD §5). */
+    /** Prepends a line at the top of the log (no coordinates — LGPD §5). */
     fun log(linha: String) {
         publicar { atual ->
             atual.copy(log = (listOf("${formatoHora.format(Instant.now())}  $linha") + atual.log).take(LOG_MAX))

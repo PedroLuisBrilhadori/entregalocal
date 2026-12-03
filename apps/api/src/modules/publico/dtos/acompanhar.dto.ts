@@ -2,9 +2,9 @@ import type { PedidoStatus } from '../../../database/entities/pedido.entity';
 import type { RotaStatus } from '../../../database/entities/rota.entity';
 
 /**
- * Posição atual do motoboy — só é exposta quando o pedido está `a_caminho`,
- * o entregador consentiu com o compartilhamento e o último ponto de
- * telemetria tem menos de 5 min (regras LGPD, docs/concepcao.md §5).
+ * Current position of the motoboy — only exposed when the order is `a_caminho`,
+ * the delivery driver consented to sharing, and the last telemetry point
+ * is less than 5 min old (LGPD rules, docs/concepcao.md §5).
  */
 export class PosicaoMotoboyDto {
   lat!: number;
@@ -13,10 +13,10 @@ export class PosicaoMotoboyDto {
 }
 
 /**
- * Resposta do GET /publico/pedidos/:pedidoId/acompanhar.
+ * GET /publico/pedidos/:pedidoId/acompanhar response.
  *
- * Campos públicos MÍNIMOS por LGPD: nada de telefone, endereço completo,
- * valor, nome do entregador ou ids internos (rota/empresa/entregador).
+ * MINIMUM public fields per LGPD: no phone number, full address,
+ * amount, delivery driver name, or internal IDs (route/company/driver).
  */
 export class AcompanharPedidoDto {
   pedidoId!: string;
@@ -25,6 +25,6 @@ export class AcompanharPedidoDto {
   atualizadoEm!: string;
   rotaStatus!: RotaStatus | null;
   posicaoMotoboy!: PosicaoMotoboyDto | null;
-  /** da RotaParada do pedido na rota de hoje; null se não estiver em rota */
+  /** from RotaParada of the order in today's route; null if not in route */
   etaMin!: number | null;
 }

@@ -1,19 +1,19 @@
 /**
- * Funções puras de roteirização (docs/concepcao.md §4): matriz de tempos de
- * fallback, sequenciamento nearest-neighbor + 2-opt e partição por varredura
- * angular (sweep) p/ lotes multi-entregador. Sem I/O — testáveis direto.
+ * Pure routing functions (docs/concepcao.md §4): fallback time matrix,
+ * nearest-neighbor + 2-opt sequencing and angular sweep partitioning
+ * for multi-driver batches. No I/O — directly testable.
  *
- * REGRA DE NEGÓCIO (2026-11-21, mantenedor): toda rota TERMINA COM RETORNO À
- * MATRIZ. As funções de sequenciamento operam em CICLO por padrão
- * (`retornar = true`): a sequência devolvida é [0, p1..pn] e a duração/custo
- * inclui a perna final pn→0 (o 0 não é repetido no array — helpers de custo
- * somam o wrap; assim o consumidor ignora o retorno quando quiser mostrá-lo
- * à parte).
+ * BUSINESS RULE (2026-11-21, maintainer): every route ENDS WITH A RETURN TO
+ * THE MATRIX. Sequencing functions operate in CYCLE by default
+ * (`retornar = true`): the returned sequence is [0, p1..pn] and duration/cost
+ * includes the final leg pn→0 (0 is not repeated in the array — cost helpers
+ * wrap sum; thus the consumer ignores the return when wanting to display it
+ * separately).
  */
 
 export type Ponto = { lat: number; lon: number };
 
-/** Distância equiretangular (km) — precisa o suficiente p/ cidade pequena. */
+/** Equirectangular distance (km) — accurate enough for small towns. */
 export function distKm(a: Ponto, b: Ponto): number {
   const R = 6371;
   const rad = Math.PI / 180;
@@ -23,8 +23,8 @@ export function distKm(a: Ponto, b: Ponto): number {
 }
 
 /**
- * Matriz de tempos (segundos) fallback quando o OSRM está fora:
- * ~40 km/h de média urbana numa cidade de 183 km de ruas residenciais.
+ * Fallback time matrix (seconds) when OSRM is down:
+ * ~40 km/h urban average in a town of 183 km of residential streets.
  */
 export function matrizEuclidiana(pontos: Ponto[]): number[][] {
   return pontos.map((a) =>
@@ -32,7 +32,7 @@ export function matrizEuclidiana(pontos: Ponto[]): number[][] {
   );
 }
 
-/** Custo da sequência [0, p1..pn]; soma a perna pn→0 quando `retornar`. */
+/** Cost of sequence [0, p1..pn]; adds leg pn→0 when `retornar`. */
 export function custoSequencia(
   matriz: number[][],
   seq: number[],
@@ -44,7 +44,7 @@ export function custoSequencia(
   return t;
 }
 
-/** Inverte in-place rota[i..k] (movimento 2-opt). */
+/** Reverses route[i..k] in-place (2-opt move). */
 function inverter(rota: number[], i: number, k: number): void {
   while (i < k) {
     const tmp = rota[i];
@@ -56,10 +56,10 @@ function inverter(rota: number[], i: number, k: number): void {
 }
 
 /**
- * Sequenciamento nearest-neighbor + 2-opt. `matriz` tem índice 0 = origem
- * (matriz da loja) e 1..n = paradas. Com `retornar` (default), o 2-opt
- * otimiza o CICLO completo (incluindo a aresta de volta à origem) — a
- * duração honesta da jornada do motoboy.
+ * Nearest-neighbor + 2-opt sequencing. `matriz` has index 0 = origin
+ * (store matrix) and 1..n = stops. With `retornar` (default), 2-opt
+ * optimizes the complete CYCLE (including the edge back to origin) — the
+ * honest duration of the motoboy's journey.
  */
 export function sequenciar(matriz: number[][], retornar = true): number[] {
   const n = matriz.length;
@@ -80,27 +80,27 @@ export function sequenciar(matriz: number[][], retornar = true): number[] {
     naoVisitados.delete(melhor);
   }
 
-  const m = n; // comprimento do ciclo = rota.length
+  const m = n; // cycle length = rota.length
   let melhorou = true;
   while (melhorou) {
     melhorou = false;
-    // arestas (rota[i]→rota[i+1]) e (rota[k]→rota[k+1 mod m]):
-    // ciclo trata o wrap da última parada de volta à origem
+    // edges (rota[i]→rota[i+1]) and (rota[k]→rota[k+1 mod m]):
+    // cycle handles wrap from last stop back to origin
     for (let i = 0; i < m - 1; i++) {
       for (let k = i + 1; k < m; k++) {
         const a = rota[i];
         const b = rota[(i + 1) % m];
         const c = rota[k];
         const dd = rota[(k + 1) % m];
-        if (a === dd || b === c) continue; // mesma aresta / adjacente
+        if (a === dd || b === c) continue; // same edge / adjacent
         const antes = matriz[a][b] + matriz[c][dd];
         const depois = matriz[a][c] + matriz[b][dd];
         if (depois < antes - 1e-9) {
           if (retornar) {
-            inverter(rota, i + 1, k); // 2-opt de ciclo: sempre válido
+            inverter(rota, i + 1, k); // cycle 2-opt: always valid
           } else {
-            // rota aberta: aresta de wrap não existe — só aceita movimento
-            // que não envolva a aresta fantasma (k+1 == 0)
+            // open route: wrap edge does not exist — only accept move
+            // that doesn't involve the ghost edge (k+1 == 0)
             if ((k + 1) % m === 0) continue;
             inverter(rota, i + 1, k);
           }
@@ -115,21 +115,21 @@ export function sequenciar(matriz: number[][], retornar = true): number[] {
 export type EstrategiaSequenciamento = 'heuristica' | 'otima';
 
 /**
- * Held-Karp — programação dinâmica EXATA (ótimo garantido). Com `retornar`
- * (default) resolve o TSP de CICLO clássico (voltar à origem); sem ele, o
- * caminho aberto. O(n²·2ⁿ): instantâneo até ~13 paradas, teto de
- * `maxParadas` = 15 (acima disso cai no NN+2-opt — cidade de 9 km² não tem
- * mochila maior que isso no piloto).
+ * Held-Karp — EXACT dynamic programming (guaranteed optimum). With `retornar`
+ * (default) solves classical CYCLE TSP (returning to origin); without it, the
+ * open path. O(n²·2ⁿ): instantaneous up to ~13 stops, ceiling of
+ * `maxParadas` = 15 (above that falls back to NN+2-opt — a 9 km² town has no
+ * backpack larger than that in the pilot).
  *
- * dp[mask][j] = menor custo saindo da origem, visitando exatamente as
- * paradas de `mask` e terminando em j. Reconstrução via tabela de pais.
+ * dp[mask][j] = least cost leaving origin, visiting exactly the
+ * stops of `mask` and ending at j. Reconstruction via parent table.
  */
 export function sequenciarExato(
   matriz: number[][],
   maxParadas = 15,
   retornar = true,
 ): number[] {
-  const n = matriz.length - 1; // nº de paradas (índice 0 = origem)
+  const n = matriz.length - 1; // nº of stops (index 0 = origin)
   if (n <= 1) return Array.from({ length: n + 1 }, (_, i) => i);
   if (n > maxParadas) return sequenciar(matriz, retornar);
 
@@ -164,14 +164,14 @@ export function sequenciarExato(
   let fim = 0;
   let melhor = INF;
   for (let j = 0; j < n; j++) {
-    // ciclo: acrescenta a perna de volta à origem na escolha do terminal
+    // cycle: adds leg back to origin in terminal choice
     const totalFim = dp[full][j] + (retornar ? matriz[j + 1][0] : 0);
     if (totalFim < melhor) {
       melhor = totalFim;
       fim = j;
     }
   }
-  // reconstrução: paradas de trás pra frente, origem na frente
+  // reconstruction: stops backwards, origin at the front
   const invertida: number[] = [];
   let mask = full;
   let j = fim;
@@ -186,11 +186,11 @@ export function sequenciarExato(
 }
 
 /**
- * Sequencia um setor do lote: sub-matriz [origem + paradas do setor] →
- * mesmo motor do planejamento (heurística ou Held-Karp). `setor` traz
- * índices 1..n da matriz COMPLETA; o resultado volta nesses mesmos índices
- * (índice 0 = origem na frente). A duração inclui o retorno à origem
- * (regra: motoboy sempre volta à matriz).
+ * Sequences a batch sector: sub-matrix [origin + sector stops] →
+ * same planning engine (heuristic or Held-Karp). `sector` brings
+ * indices 1..n of the COMPLETE matrix; the result returns in these same indices
+ * (index 0 = origin at the front). Duration includes return to origin
+ * (rule: motoboy always returns to matrix).
  */
 export function sequenciarSetor(
   matriz: number[][],
@@ -206,21 +206,21 @@ export function sequenciarSetor(
   const seq =
     estrategia === 'otima'
       ? sequenciarExato(sub, 15, retornar)
-      : sequenciar(sub, retornar); // índices locais
+      : sequenciar(sub, retornar); // local indices
   const sequencia = seq.map((i) => (i === 0 ? 0 : setor[i - 1]));
   return { sequencia, duracaoSeg: custoSequencia(sub, seq, retornar) };
 }
 
 /**
- * Partição por varredura angular (sweep): ordena as paradas por ângulo em
- * torno da origem e divide em K setores CONTÍGUOS equilibrando o tempo
- * estimado — peso de cada parada = duração da perna até a parada anterior
- * na ordem angular (par→par; a primeira conta origem→parada).
+ * Angular sweep partitioning: sorts stops by angle around
+ * origin and divides into K CONTIGUOUS sectors balancing estimated time
+ * — weight of each stop = duration of leg to previous stop
+ * in angular order (stop→stop; first counts origin→stop).
  *
- * Convenções: `matriz` tem índice 0 = origem e 1..n = paradas (mesma ordem
- * de `paradas`). Devolve min(k, n) setores (K ≥ n ⇒ um setor por parada),
- * cada um com os índices 1..n na ordem angular — setores consecutivos são
- * fatias contíguas dessa ordem e toda parada aparece exatamente uma vez.
+ * Conventions: `matriz` has index 0 = origin and 1..n = stops (same order
+ * as `paradas`). Returns min(k, n) sectors (K ≥ n ⇒ one sector per stop),
+ * each with indices 1..n in angular order — consecutive sectors are
+ * contiguous slices of this order and every stop appears exactly once.
  */
 export function particaoSweep(
   origem: Ponto,
@@ -241,7 +241,7 @@ export function particaoSweep(
     .sort((a, b) => a.angulo - b.angulo)
     .map((x) => x.idx);
 
-  // K ≥ n: cada entregador fica com no máximo 1 parada
+  // K ≥ n: each driver gets at most 1 stop
   if (k >= n) {
     return ordem.map((idx) => [idx]);
   }
@@ -256,11 +256,11 @@ export function particaoSweep(
   for (let j = 0; j < n; j++) {
     atual.push(ordem[j]);
     acumulado += pesos[j];
-    const restantes = n - j - 1; // paradas depois desta
-    const faltando = k - setores.length - 1; // setores a abrir além do atual
-    // escassez: fecha p/ garantir ≥1 parada em cada setor restante
+    const restantes = n - j - 1; // stops after this one
+    const faltando = k - setores.length - 1; // sectors to open beyond current
+    // scarcity: closes to guarantee ≥1 stop in each remaining sector
     const escassez = faltando > 0 && restantes === faltando;
-    // alvo: fecha ao equilibrar o tempo, sem esvaziar os setores futuros
+    // target: closes upon balancing time, without draining future sectors
     const bateuAlvo =
       acumulado >= alvo && setores.length < k - 1 && restantes > faltando;
     if (escassez || bateuAlvo) {
@@ -270,7 +270,7 @@ export function particaoSweep(
     }
   }
   if (atual.length > 0) {
-    setores.push(atual); // último setor leva o que sobrou
+    setores.push(atual); // last sector takes what's left
   }
   return setores;
 }

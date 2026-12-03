@@ -1,118 +1,115 @@
-# Hardware — rastreador embarcado
+# Hardware — Embedded Tracker
 
-**Fonte**: pesquisa de componentes numa conversa com o Gemini
-("Projeto de Rastreador Solar para Ônibus")
+**Source**: Component research in a conversation with Gemini ("Solar Tracker
+Project for Buses")
 
-técnicamente relevante para os dois rastreios do repo — nada aqui está
-comprado nem decidido.
+Technically relevant for both tracker use cases in the repo — nothing here is
+purchased or decided yet.
 
-## Onde encaixa no produto
+## Where it fits in the product
 
-| Uso | Como ajuda | Referência |
+| Use | How it helps | Reference |
 |---|---|---|
-| **Ônibus — fase 4 "ao vivo"** (`rotas/`) | Rastreador fixo no veículo dispensa o celular do motorista: posição contínua sem depender de alguém abrir o app | `rotas/README.md` (fases), `rotas/docs/protocolo-coleta.md` |
-| **Entrega — telemetria** | Complemento opcional ao rastreio econômico do celular do motoboy (um dispositivo dedicado não toca no requisito de bateria — mas é hardware extra por veículo) | `docs/concepcao.md` §5 |
+| **Bus — phase 4 "live"** (`rotas/`) | Fixed tracker on vehicle eliminates driver's phone: continuous position without depending on someone opening the app | `rotas/README.md` (phases), `rotas/docs/protocolo-coleta.md` |
+| **Delivery — telemetry** | Optional complement to rider phone economic tracking (dedicated device doesn't touch battery requirement — but is extra hardware per vehicle) | `docs/concepcao.md` §5 |
 
-⚠️ **LGPD segue valendo**: localização de veículo/rastreador também é dado
-sensível — consentimento/registro do dispositivo entram no mesmo regime da
-seção LGPD da concepção. Nunca logar coordenadas em texto plano.
+⚠️ **LGPD/Privacy still applies**: vehicle/tracker location is also sensitive
+data — consent/device registration fall under the same regime as conception
+privacy section. Never log coordinates in plain text.
 
-## Arquitetura (3 blocos)
+## Architecture (3 blocks)
 
 ```
 [ GPS NEO-6M ]──┐
-                ├─▶ [ ESP32 ]───▶ [ SIM800L / A7670SA ]───▶ MQTT/HTTP/SMS ─▶ servidor
+                ├─▶ [ ESP32 ]───▶ [ SIM800L / A7670SA ]───▶ MQTT/HTTP/SMS ─▶ server
 [ MicroSD    ]──┘      ▲  ▲
-                       │  └── conversor step-down ◀── rede do veículo (24V/12V)
-                       └───── TP4056 ◀── painel solar 6V ◀▶ bateria 18650
+                       │  └── step-down converter ◀── vehicle network (24V/12V)
+                       └───── TP4056 ◀── 6V solar panel ◀▶ 18650 battery
 ```
 
-1. **Processamento/conectividade** — ESP32 + módulo celular;
-2. **Energia** — solar + bateria (autonomia noturna/estacionado) e/ou rede veicular;
-3. **Entrada veicular** — rebaixamento de tensão com margem p/ picos do alternador.
+1. **Processing/connectivity** — ESP32 + cellular module;
+2. **Power** — solar + battery (night/parked autonomy) and/or vehicle network;
+3. **Vehicle input** — voltage reduction with margin for alternator peaks.
 
-## Componentes (pesquisa Gemini)
+## Components (Gemini research)
 
-### Cérebro, GPS e conectividade
+### Brain, GPS and Connectivity
 
-| Componente | Papel | Observações |
+| Component | Role | Notes |
 |---|---|---|
-| ESP32 (dev board 38 pinos) | Lê GPS, monta o pacote, controla modem | **deep sleep** é a chave p/ autonomia |
-| GPS NEO-6M (GY-NEO6MV2) c/ antena | Coordenadas (~2,5 m) | antena externa ajuda dentro da lataria; salva config na EEPROM; gratuito (só recebe satélite) |
-| SIM800L quad-band | Transmissão via **2G/GPRS** | versão **V2.0 5V** tem pinos TTL compatíveis direto com ESP32 (sem divisor); picos de até **2A** |
-| **A7670SA** (alternativa) | **4G LTE Cat-1** + fallback 2G + **GPS integrado** | mais caro, mas mata o NEO-6M e blinda contra desligamento do 2G |
+| ESP32 (38-pin dev board) | Reads GPS, builds packet, controls modem | **deep sleep** is key for autonomy |
+| GPS NEO-6M (GY-NEO6MV2) w/ antenna | Coordinates (~2.5 m) | external antenna helps inside metal body; saves config to EEPROM; free (receives satellites only) |
+| SIM800L quad-band | Transmission via **2G/GPRS** | **V2.0 5V** version has TTL pins directly compatible with ESP32 (no divider); peaks up to **2A** |
+| **A7670SA** (alternative) | **4G LTE Cat-1** + 2G fallback + **integrated GPS** | more expensive, but eliminates NEO-6M and shields against 2G shutdown |
 
-### Energia (autonomia noturna / estacionado)
+### Power (Night / Parked Autonomy)
 
-| Componente | Papel | Observações |
+| Component | Role | Notes |
 |---|---|---|
-| Mini painel solar 6V / 1,2 W (210 mA) | Recarga diurna | tensão ideal p/ carregar lítio |
-| TP4056 c/ proteção dupla | Carga da 18650 + proteção de descarga | entrada por USB-C/micro-USB 5V |
-| Célula 18650 3,7V (2600–3200 mAh) | Autonomia noturna | seguras p/ modem: **LG INR18650MH1** (10A) e **Nitecore 3400 mAh** (proteção interna); uma célula boa segura a noite inteira com deep sleep |
+| Mini solar panel 6V / 1.2W (210 mA) | Daytime recharge | ideal voltage to charge lithium |
+| TP4056 w/ dual protection | 18650 charge + discharge protection | input via USB-C/micro-USB 5V |
+| 18650 3.7V cell (2600–3200 mAh) | Night autonomy | modem-safe: **LG INR18650MH1** (10A) and **Nitecore 3400 mAh** (internal protection); one good cell holds all night with deep sleep |
 
-### Entrada veicular (ônibus 24V / carro-moto 12V)
+### Vehicle Input (Bus 24V / Car-Moto 12V)
 
-| Componente | Papel | Observações |
+| Component | Role | Notes |
 |---|---|---|
-| Conversor step-down 6–24V→5V 3A (USB) | Rede do veículo p/ carga | base |
-| Conversor step-down 9–36V→5V 5A | Alternativa robusta | aguenta picos até 36V (alternador carregando) |
-| 2× diodo Schottky **1N5819** | Isolar painel solar × conversor | um em cada entrada do TP4056 — evita corrente de retorno entre fontes |
+| Step-down converter 6–24V→5V 3A (USB) | Vehicle network to charge | base |
+| Step-down converter 9–36V→5V 5A | Robust alternative | handles peaks up to 36V (charging alternator) |
+| 2× Schottky diode **1N5819** | Isolate solar panel × converter | one on each TP4056 input — prevents backfeed between sources |
 
-### Armazenamento offline
+### Offline Storage
 
-| Componente | Papel |
+| Component | Role |
 |---|---|
-| Módulo MicroSD (TF) | Grava semanas de coordenadas; upload quando achar Wi-Fi conhecido (ex.: garagem) — custo zero de chip |
+| MicroSD (TF) module | Records weeks of coordinates; upload when finding known Wi-Fi (e.g., garage) — zero chip cost |
 
-## Conectividade — como o dado chega
+## Connectivity — How Data Arrives
 
-- **MQTT (recomendado)**: ESP32 publica coordenadas num broker self-hosted
-  (Mosquitto no servidor — casa com a infra do repo). Consumo mínimo de
-  dados, reconexão rápida em túneis/áreas de sombra, entrega em tempo real
-  para painel web.
-- **HTTP POST/GET**: chamada direta a um endpoint da API. ⚠️ O SIM800L sofre
-  com TLS/HTTPS moderno — preferir HTTP comum (rede fechada da malha/mesh)
-  ou gateway na frente.
-- **SMS de emergência**: fallback em rodovia sem dados — link do Google Maps
-  direto pro celular.
-- **"Rede própria" (LoRa) — descartada**: exigiria antenas/gateways próprios
-  espalhados pelas rotas.
+- **MQTT (recommended)**: ESP32 publishes coordinates to self-hosted broker
+  (Mosquitto on server — fits repo infra). Minimum data consumption, quick
+  reconnection in tunnels/shadow areas, real-time delivery to web panel.
+- **HTTP POST/GET**: direct call to an API endpoint. ⚠️ SIM800L struggles with
+  modern TLS/HTTPS — prefer plain HTTP (closed mesh network) or gateway in
+  front.
+- **Emergency SMS**: fallback in highway without data — Google Maps link
+  directly to phone.
+- **"Own network" (LoRa) — discarded**: would require own antennas/gateways
+  scattered along routes.
 
-**Receita dos dados**: ESP32 lê lat/lon do GPS → pacote mínimo (JSON) →
-comandos AT pela serial → SIM800L abre GPRS com a APN da operadora →
-broker/endpoint. Com ~20 MB/mês sobra p/ envio a cada 15 s.
+**Data recipe**: ESP32 reads lat/lon from GPS → minimal packet (JSON) → AT
+commands via serial → SIM800L opens GPRS with carrier APN → broker/endpoint.
+With ~20 MB/month plenty for sending every 15 s.
 
-## Chips (SIM) e cobertura 2G
+## SIM Cards and 2G Coverage
 
-- **M2M multi-operadora** (rastreador): conecta na melhor rede
-  (Vivo/Claro/TIM) — evita ficar sem sinal mudando de bairro/cidade.
-  Ex.: **M2M Multi-op 20 MB** (rastreador) e **Chip M2M 50 MB IoT Algar**
-  (telemetria, 50 MB/mês).
-- **2G em SP (2026-11)**: TIM e Claro mantêm 2G ativo na maior parte;
-  **Vivo já desligou 2G em várias localidades**. Anatel suspendeu
-  certificação de novos aparelhos 2G/3G, mas a rede segue operando sem data
-  nacional de desligamento. **Testar o sinal 2G na rota real
-  (Cravinhos↔RPP) antes de fechar compra** — ou ir direto de A7670SA.
+- **M2M multi-carrier** (tracker): connects to best network (Vivo/Claro/TIM)
+  — avoids losing signal changing neighborhoods/cities. E.g., **M2M Multi-op
+  20 MB** (tracker) and **Algar IoT 50 MB M2M chip** (telemetry, 50 MB/month).
+- **2G in SP (2026-11)**: TIM and Claro keep 2G active in most places; **Vivo
+  already shut down 2G in several locations**. Anatel suspended certification
+  of new 2G/3G devices, but network keeps operating with no national shutdown
+  date. **Test 2G signal on real route (Cravinhos↔RPP) before ordering** —
+  or go straight to A7670SA.
 
-## Cuidados de montagem
+## Assembly Precautions
 
-1. **SIM800L**: picos de 2A na transmissão — ligar **direto na bateria**
-   (célula aguenta: MH1 = 10A) com **capacitor 1000 µF** em paralelo; nunca
-   puxar dos pinos do ESP32.
-2. **Calor**: lítio degrada/acima de 60 °C é risco — caixa ventilada, longe
-   do para-brisa e do cofre do motor.
-3. **Antenas**: lataria do veículo mata sinal — antenas externas (GPS e GSM,
-   conector SMA) fixadas no vidro/forro com cabo longo.
+1. **SIM800L**: 2A peaks during transmission — wire **directly to battery**
+   (cell handles it: MH1 = 10A) with **1000 µF capacitor** in parallel; never
+   draw from ESP32 pins.
+2. **Heat**: lithium degrades/above 60 °C is risky — ventilated box, away from
+   windshield and engine bay.
+3. **Antenas**: vehicle metal body kills signal — external antennas (GPS and
+   GSM, SMA connector) fixed to glass/lining with long cable.
 
-## Decisões abertas
+## Open Decisions
 
-- [ ] Perfil do protótipo: **2G SIM800L** (tempo real, barato) vs **offline
-  MicroSD + Wi-Fi da garagem** (custo zero de chip) vs **A7670SA 4G**
-  (à prova de futuro).
-- [ ] Operadora/chip M2M e cobertura real na rota (teste de campo).
-- [ ] Formato de ingestão: o rastreador alimenta o **protocolo de coleta**
-  do `rotas/` (batch/GPX compatível com `scripts/ingestar_track.py`) ou um
-  endpoint MQTT próprio? (fase 4 define)
-- [ ] No lado entrega: só voltar aqui se o rastreio econômico do celular
-  (`TrackingPolicy`) não bater as metas de bateria — o hardware é plano B,
-  não substitui o app (LGPD/consent continuam no entregador).
+- [ ] Prototype profile: **2G SIM800L** (real time, cheap) vs **offline
+  MicroSD + garage Wi-Fi** (zero chip cost) vs **A7670SA 4G** (future proof).
+- [ ] Operator/M2M chip and real coverage on route (field test).
+- [ ] Ingestion format: tracker feeds `rotas/` **collection protocol**
+  (batch/GPX compatible with `scripts/ingestar_track.py`) or own MQTT
+  endpoint? (phase 4 defines)
+- [ ] Delivery side: only come back here if phone economic tracking
+  (`TrackingPolicy`) doesn't hit battery goals — hardware is plan B, doesn't
+  replace app (privacy/consent still on rider).

@@ -1,7 +1,7 @@
 /**
- * Seed de demo: empresa com id FIXO (o dashboard web aponta para ele),
- * dois entregadores e cinco pedidos com coordenadas reais de Cravinhos.
- * Roda fora do Nest (tsx src/database/seed.ts) — idempotente.
+ * Demo seed: company with FIXED id (web dashboard points to it),
+ * two delivery personnel and five orders with real Cravinhos coordinates.
+ * Runs outside Nest (tsx src/database/seed.ts) — idempotent.
  */
 import 'reflect-metadata';
 import dataSource from '../data-source';
@@ -9,7 +9,7 @@ import { Empresa } from './entities/empresa.entity';
 import { Entregador } from './entities/entregador.entity';
 import { Pedido } from './entities/pedido.entity';
 
-/** UUID v4 canônico (version/variant válidos p/ @IsUUID) com sufixo 1 = demo */
+/** Canonical UUID v4 (valid version/variant for @IsUUID) with suffix 1 = demo */
 export const EMPRESA_DEMO_ID = '00000000-0000-4000-8000-000000000001';
 
 async function main() {
@@ -18,26 +18,26 @@ async function main() {
   const entregadores = dataSource.getRepository(Entregador);
   const pedidos = dataSource.getRepository(Pedido);
 
-  // idempotente por etapa — cada bloco cria só o que falta
+  // idempotent by step — each block creates only what is missing
   const empresa = await empresas.findOneBy({ id: EMPRESA_DEMO_ID });
   if (!empresa) {
     await empresas.save(
       empresas.create({
         id: EMPRESA_DEMO_ID,
-        nome: 'Padaria Pão Quente (demo)',
+        nome: 'Warm Bread Bakery (demo)',
         slug: 'pao-quente',
         telefone: '(16) 99123-4567',
         lat: -21.3403,
         lon: -47.7292,
       }),
     );
-    console.log('seed: empresa demo criada');
+    console.log('seed: demo company created');
   }
 
   await empresas.save(
     empresas.create({
       id: EMPRESA_DEMO_ID,
-      nome: 'Padaria Pão Quente (demo)',
+      nome: 'Warm Bread Bakery (demo)',
       slug: 'pao-quente',
       telefone: '(16) 99123-4567',
       lat: -21.3403,
@@ -65,10 +65,10 @@ async function main() {
         consentimentoLocalizacao: false,
       }),
     );
-    console.log('seed: 2 entregadores criados');
+    console.log('seed: 2 delivery personnel created');
   }
 
-  // coordenadas dentro da mancha urbana de Cravinhos (docs/mapa-cravinhos.md)
+  // coordinates within the urban area of Cravinhos (docs/mapa-cravinhos.md)
   const demos: Array<[string, string, string, number, number, number]> = [
     ['Dona Alzira', '(16) 99111-0001', 'Rua Cravinhos, 120 - Centro', -21.3365, -47.7256, 18.5],
     ['Seu Bento', '(16) 99111-0002', 'Av. dos Trabalhadores, 455', -21.3482, -47.734, 24],
@@ -91,44 +91,44 @@ async function main() {
         }),
       );
     }
-    console.log('seed: 5 pedidos criados');
+    console.log('seed: 5 orders created');
   }
 
-  // chave de integração fixa de DEV (nunca usar em produção) — ver docs
+  // fixed DEV integration key (never use in production) — see docs
   const chaves = dataSource.getRepository(
     (await import('./entities/api-key.entity')).ApiKey,
   );
   const { ApiKeyGuard } = await import('../modules/integracoes/api-key.guard');
   const CHAVE_DEV = 'el_dev0000000000000000000000000000';
-  if (!(await chaves.findOneBy({ nome: 'PDV demo (dev)' }))) {
+  if (!(await chaves.findOneBy({ nome: 'POS demo (dev)' }))) {
     await chaves.save(
       chaves.create({
         empresaId: EMPRESA_DEMO_ID,
-        nome: 'PDV demo (dev)',
+        nome: 'POS demo (dev)',
         chaveHash: ApiKeyGuard.hash(CHAVE_DEV),
         prefixo: CHAVE_DEV.slice(0, 11),
       }),
     );
-    console.log(`seed: chave de integração dev criada (X-API-Key: ${CHAVE_DEV})`);
+    console.log(`seed: dev integration key created (X-API-Key: ${CHAVE_DEV})`);
   }
 
-  // usuário demo do dashboard (dev) — autenticação real é SSO/Authentik
+  // dashboard demo user (dev) — real authentication is SSO/Authentik
   const Usuario = (await import('./entities/usuario.entity')).Usuario;
   const usuarios = dataSource.getRepository(Usuario);
   if (!(await usuarios.findOneBy({ email: 'demo@entregalocal.com' }))) {
     await usuarios.save(
       usuarios.create({
         empresaId: EMPRESA_DEMO_ID,
-        nome: 'Demo Pão Quente',
+        nome: 'Warm Bread Demo',
         email: 'demo@entregalocal.com',
         senhaHash: '(sso)',
         papel: 'admin',
       }),
     );
-    console.log('seed: usuário demo criado (demo@entregalocal.com, login via SSO)');
+    console.log('seed: demo user created (demo@entregalocal.com, login via SSO)');
   }
 
-  console.log('seed: concluída (idempotente)');
+  console.log('seed: completed (idempotent)');
   await dataSource.destroy();
 }
 

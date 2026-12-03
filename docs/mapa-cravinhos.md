@@ -1,48 +1,41 @@
-# Mapa de Cravinhos — dados e regeneração
+# Cravinhos Map — Data and Regeneration
 
-Fonte: OpenStreetMap (ODbL, © contribuidores). Artefatos em `artefatos/`.
+Source: OpenStreetMap (ODbL, © contributors). Artifacts in `artefatos/`.
 
-| Artefato | Conteúdo |
+| Artifact | Content |
 |---|---|
-| `cravinhos-mapa.png` | mapa visual da malha (1056 vias desenhadas) |
-| `osm-cidade.xml` | XML da API 0.6 com a sede urbana + entorno (bbox `-47.770,-21.375,-47.690,-21.305`) |
-| `poly.json` | polígono do município (relation OSM 297946, via Nominatim)  |
-| `ideia-original.ogg` | áudio original (WhatsApp, 88 s) |
+| `osm-cidade.xml` | API 0.6 XML with urban center + surroundings (bbox `-47.770,-21.375,-47.690,-21.305`) |
+| `poly.json` | Municipal polygon (OSM relation 297946, via Nominatim) |
 
-## Números da cidade (malha no bbox da sede)
+## City Numbers (network in urban center bbox)
 
-- ~1116 vias mapeadas: 718 residenciais, 98 unclassified, 45 terciárias,
-  22 primárias, 18 secundárias (+ service/footway/…)
-- 514 vias com nome
-- **377 km de extensão total** (183 km residencial; ~37 km de eixos
-  primária/secundária/terciária/motorway — SP-333 e acessos)
-- Sede: centróide ≈ `-21.342, -47.731` (município: lat -21.428…-21.196,
+- ~1116 mapped ways: 718 residential, 98 unclassified, 45 tertiary,
+  22 primary, 18 secondary (+ service/footway/…)
+- 514 named ways
+- **377 km total length** (183 km residential; ~37 km primary/secondary/
+  tertiary/motorway axes — SP-333 and accesses)
+- Center: centroid ≈ `-21.342, -47.731` (municipality: lat -21.428…-21.196,
   lon -47.907…-47.630)
 
-Implicação de produto: o grafo inteiro cabe em memória — OSRM local é
-leve e a matriz de tempos entre quaisquer pontos da cidade é resposta
-sub-segundo.
+Product implication: entire graph fits in memory — local OSRM is lightweight
+and time matrix between any points in the city is sub-second response.
 
-## Como regenerar
+## How to Regenerate
 
-⚠️ Na rede do dev-workstation, **Overpass API e mirrors respondem vazio/406** —
-usar a **API 0.6 direta**, que funciona:
+⚠️ In some restricted environments, **Overpass API and mirrors return empty/406** — use
+**direct API 0.6**, which works:
 
 ```bash
-# 1. polígono do município (Nominatim)
+# 1. municipal polygon (Nominatim)
 curl -A "entregalocal/0.1 (dev local)" \
   "https://nominatim.openstreetmap.org/search?q=Cravinhos,+SP&format=json&limit=1&polygon_geojson=1" \
   -o poly.json
 
-# 2. malha da sede (XML OSM completo; limite da API: 0.25 grau² / 50k elementos)
+# 2. urban center network (complete OSM XML; API limit: 0.25 deg² / 50k elements)
 curl -A "entregalocal/0.1 (dev local)" \
   "https://api.openstreetmap.org/api/0.6/map?bbox=-47.770,-21.375,-47.690,-21.305" \
   -o osm-cidade.xml
 ```
 
-O mapa PNG foi gerado com matplotlib a partir do XML (tipos de via por
-cor/espessura; estilo dark). Regenerar: reescrever o parser é trivial —
-`way/nd → node(lat,lon)`, plot por `highway`.
-
-Para o **roteamento**, o grafo OSRM usa o .osm.pbf do município inteiro
-(extract do polígono) — ver `infra/osrm/README.md`.
+For **routing**, the OSRM graph uses the whole municipality `.osm.pbf`
+(polygon extract) — see `infra/osrm/README.md`.

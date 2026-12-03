@@ -1,6 +1,6 @@
 import { IsIn, IsNumber, IsOptional, IsString, MaxLength, Min } from 'class-validator';
 
-/** Pedido vindo de sistema parceiro (PDV/cardápio/ERP) — campos mínimos. */
+/** Order coming from a partner system (POS/menu/ERP) — minimal fields. */
 export class PedidoExternoDto {
   @IsString()
   @MaxLength(120)
@@ -10,17 +10,17 @@ export class PedidoExternoDto {
   @MaxLength(20)
   clienteTelefone!: string;
 
-  /** endereço livre; a API resolve lat/lon via geocoding quando ausente */
+  /** free-form address; the API resolves lat/lon via geocoding when absent */
   @IsString()
   @MaxLength(200)
   enderecoTexto!: string;
 
   @IsOptional()
   @IsIn(['paid', 'to_pay'])
-  /** paid = já pago online; to_pay = motoboy cobra na entrega (default) */
+  /** paid = already paid online; to_pay = delivery driver collects upon delivery (default) */
   cobranca?: 'paid' | 'to_pay';
 
-  /** valor a cobrar na entrega (quando o parceiro o informa) */
+  /** amount to collect upon delivery (when partner reports it) */
   @IsNumber()
   @Min(0)
   @IsOptional()
@@ -30,7 +30,7 @@ export class PedidoExternoDto {
   @MaxLength(500)
   obs?: string;
 
-  /** id no sistema de origem, p/ dedupe/rastreio do parceiro */
+  /** ID in the source system, for partner deduplication/tracking */
   @IsOptional()
   @MaxLength(64)
   referenciaExterna?: string;

@@ -6,7 +6,7 @@ import {
   PrimaryGeneratedColumn,
 } from 'typeorm';
 
-/** Tenant raiz do produto: cada comércio é uma Empresa. */
+/** Root tenant of the product: each business is an Empresa. */
 @Entity('empresas')
 @Index(['slug'], { unique: true })
 export class Empresa {
@@ -16,7 +16,7 @@ export class Empresa {
   @Column({ type: 'varchar', length: 120 })
   nome!: string;
 
-  /** identificador amigável na URL do dashboard */
+  /** friendly identifier in the dashboard URL */
   @Column({ type: 'varchar', length: 60 })
   slug!: string;
 
@@ -26,7 +26,7 @@ export class Empresa {
   @Column({ type: 'varchar', length: 20, nullable: true })
   telefone?: string;
 
-  // Float por ora; migra para PostGIS geography quando houver consulta espacial
+  // Float for now; migrates to PostGIS geography when spatial queries are needed
   @Column({ type: 'double precision', nullable: true })
   lat?: number;
 
@@ -37,18 +37,18 @@ export class Empresa {
   ativo!: boolean;
 
   /**
-   * Modo da conta (2026-11-21): 'loja' = comerciante com motoboys próprios;
-   * 'motorista' = quem entrega para marketplaces e usa a ferramenta pra si
-   * (captura por foto, rota do próprio lote). Mesmas APIs, layouts distintos.
+   * Account mode (2026-11-21): 'loja' = merchant with in-house delivery;
+   * 'motorista' = driver who delivers for marketplaces and uses the tool for self
+   * (photo capture, own batch route). Same APIs, distinct layouts.
    */
   @Column({ type: 'enum', enum: ['loja', 'motorista'], default: 'loja' })
   modo!: 'loja' | 'motorista';
 
-  /** plano ativo — teste (grátis) · diário/semanal (motorista) · mensal (loja) */
+  /** active plan — trial (free) · daily/weekly (driver) · monthly (merchant) */
   @Column({ type: 'enum', enum: ['teste', 'diario', 'semanal', 'mensal'], default: 'teste' })
   planoTipo!: 'teste' | 'diario' | 'semanal' | 'mensal';
 
-  /** quando o plano vence (null = teste sem prazo do piloto) */
+  /** when the plan expires (null = trial without pilot deadline) */
   @Column({ type: 'timestamptz', nullable: true })
   planoValidoAte?: Date | null;
 

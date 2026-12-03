@@ -16,8 +16,8 @@ import { IntegracoesService } from './integracoes.service';
 import { CriarChaveDto, PedidoExternoDto } from './dtos/integracoes.dto';
 
 /**
- * Superfície pública v1 para sistemas dos comércios (PDV, cardápio digital,
- * ERP). Autenticação por X-API-Key (hash no banco; ver ApiKeyGuard).
+ * Public v1 surface for merchant systems (POS, digital menu,
+ * ERP). Authentication via X-API-Key (database hash; see ApiKeyGuard).
  */
 @UseGuards(ApiKeyGuard)
 @Controller('integracoes/v1')
@@ -39,7 +39,7 @@ export class IntegracoesV1Controller {
   }
 }
 
-/** Gestão de chaves — fica no dashboard (auth de verdade na fase 2). */
+/** Key management — lives in the dashboard (real auth in phase 2). */
 @Controller()
 export class ChavesApiController {
   constructor(private readonly service: IntegracoesService) {}

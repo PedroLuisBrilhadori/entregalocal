@@ -4,7 +4,7 @@ export class AvaliarRecargaDto {
   @IsUUID()
   empresaId!: string;
 
-  /** pedido que ficou pronto na matriz e quer um motoboy */
+  /** order that became ready at the store and wants a delivery person */
   @IsUUID()
   novoPedidoId!: string;
 }

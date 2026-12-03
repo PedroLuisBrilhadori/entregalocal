@@ -1,4 +1,4 @@
-/** Ícones SVG inline (sem lib externa) — traço 24x24, herdam currentColor. */
+/** Inline SVG icons (no external lib) — 24x24 stroke, inherit currentColor. */
 
 interface IconProps {
   className?: string;
@@ -155,7 +155,7 @@ export function IconAlert({ className }: IconProps) {
   );
 }
 
-/** Câmera — captura do lote por foto (modo motorista / "adicionar por foto"). */
+/** Camera — batch photo capture (driver mode / "add by photo"). */
 export function IconCamera({ className }: IconProps) {
   return (
     <svg {...base(className)}>
@@ -165,7 +165,7 @@ export function IconCamera({ className }: IconProps) {
   );
 }
 
-/** Sol — "Meu dia", a home do motorista. */
+/** Sun — "My day", driver home. */
 export function IconSol({ className }: IconProps) {
   return (
     <svg {...base(className)}>

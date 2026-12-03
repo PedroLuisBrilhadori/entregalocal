@@ -1,58 +1,58 @@
 /**
- * Decisão de recarga (despacho dinâmico) — FUNÇÃO PURA, sem I/O.
+ * Reload decision (dynamic dispatch) — PURE FUNCTION, no I/O.
  *
- * Problema (mantenedor, 2026-11-21): um novo pedido ficou pronto na matriz
- * enquanto um motoboy está em rota. Compensa ele desviar à matriz ANTES de
- * terminar a mochila (cenário B), ou o pedido espera o retorno normal dele
- * (cenário A — toda rota termina na matriz)? Outros motoboys também são
- * candidatos (disponível = sem paradas restantes = A ≡ B).
+ * Problem (maintainer, 2026-11-21): a new order became ready at the store
+ * while a delivery person is on a route. Is it worth it for them to divert to the store BEFORE
+ * finishing the backpack (scenario B), or does the order wait for their normal return
+ * (scenario A — every route ends at the store)? Other delivery personnel are also
+ * candidates (available = no remaining stops = A ≡ B).
  *
- * Matriz local do candidato (segundos):
- *   [0]            = matriz (loja/origem)
- *   [1]            = posição ATUAL do motoboy (telemetria)
- *   [2..n-2]       = destinos RESTANTES da rota atual
- *   [n-1] (último) = destino do NOVO pedido
+ * Candidate's local matrix (seconds):
+ *   [0]            = store/origin
+ *   [1]            = CURRENT position of the delivery person (telemetry)
+ *   [2..n-2]       = REMAINING destinations of the current route
+ *   [n-1] (last)   = destination of the NEW order
  *
- * Unidades: tempos internos em segundos; saídas em minutos.
+ * Units: internal times in seconds; outputs in minutes.
  */
 import { custoSequencia, sequenciar } from '../roteirizacao/sequenciamento';
 
 export interface EntradaCandidato {
   entregadorId: string;
   matriz: number[][];
-  /** índices (na matriz local) dos destinos restantes da rota atual */
+  /** indices (in the local matrix) of the remaining destinations on the current route */
   restantes: number[];
-  /** índice do destino do novo pedido na matriz local */
+  /** index of the new order destination in the local matrix */
   novoIdx: number;
-  /** segundos até o novo pedido ficar pronto (negativo = já está pronto) */
+  /** seconds until the new order is ready (negative = already ready) */
   prontaEmSeg: number;
-  /** nome p/ exibição (opcional) */
+  /** display name (optional) */
   nome?: string;
 }
 
 export interface ResultadoCandidato {
   entregadorId: string;
   nome?: string;
-  /** B = desvia à matriz agora; A = termina mochila, pega no retorno */
+  /** B = diverts to store now; A = finishes backpack, picks up on return */
   cenario: 'A' | 'B';
-  /** minutos a partir de agora até o NOVO pedido ser entregue */
+  /** minutes from now until the NEW order is delivered */
   entregaNovoEmMin: number;
-  /** pior atraso imposto às entregas da mochila atual (min) */
+  /** worst delay imposed on deliveries in the current backpack (min) */
   atrasoMaxAtualMin: number;
   atrasoMedioAtualMin: number;
-  /** jornada completa do motoboy até voltar à matriz (min) */
+  /** courier's full shift until returning to store (min) */
   duracaoTotalMin: number;
-  /** sequência proposta do cenário B — índices da matriz local */
+  /** proposed sequence for scenario B — local matrix indices */
   sequenciaB: number[];
-  /** score interno (menor = melhor); o agregador marca o recomendado */
+  /** internal score (lower = better); the aggregator marks the recommended one */
   score: number;
 }
 
 /**
- * Pesos da decisão — mexer aqui é decisão de produto, não de código:
- * - NOVO: quanto a espera do cliente novo pesa;
- * - ATRASO_MAX: ETA já prometida é compromisso (2x o médio);
- * - JORNADA: tempo total do motoboy (combustível/fadiga) — peso leve.
+ * Decision weights — modifying this is a product decision, not code:
+ * - NOVO: how much the new customer's wait weighs;
+ * - ATRASO_MAX: already promised ETA is a commitment (2x the average);
+ * - JORNADA: delivery person's total time (fuel/fatigue) — light weight.
  */
 export const PESOS = {
   NOVO: 1.0,
@@ -64,16 +64,16 @@ export const PESOS = {
 const MIN = 60; // s → min
 
 /**
- * Avalia UM candidato nos dois cenários e devolve o melhor pelo score.
- * Ambos terminam com o motoboy de volta à matriz (regra do negócio).
- * Empate técnico prefere A (menos mudança em curso, menos risco).
+ * Evaluates ONE candidate in both scenarios and returns the best by score.
+ * Both end with the delivery person back at the store (business rule).
+ * Technical tie prefers A (less ongoing change, less risk).
  */
 export function avaliarCandidato(c: EntradaCandidato): ResultadoCandidato {
   const { matriz, restantes, novoIdx } = c;
   const pronta = Math.max(0, c.prontaEmSeg);
 
-  // ---------- cenário A: segue o plano; novo sai no próximo retorno ------
-  // mochila re-otimizada a partir da posição atual (baseline de chegadas)
+  // ---------- scenario A: follows plan; new order leaves on next return ------
+  // backpack re-optimized from current position (arrival baseline)
   const subA = [1, ...restantes];
   const mA = subA.map((a) => subA.map((b) => matriz[a][b]));
   const seqA = sequenciar(mA, false);
@@ -81,7 +81,7 @@ export function avaliarCandidato(c: EntradaCandidato): ResultadoCandidato {
   const ultimaA = seqA[seqA.length - 1];
   const chegadaMatrizA =
     custoMochilaA + (restantes.length > 0 ? matriz[ultimaA][0] : matriz[1][0]);
-  const saidaA = Math.max(chegadaMatrizA, pronta); // na matriz, espera o lote
+  const saidaA = Math.max(chegadaMatrizA, pronta); // at store, waits for batch
   const entregaNovoA = saidaA + matriz[0][novoIdx];
   const duracaoA = entregaNovoA + matriz[novoIdx][0];
   const chegadasA = new Map<number, number>();
@@ -93,14 +93,14 @@ export function avaliarCandidato(c: EntradaCandidato): ResultadoCandidato {
     }
   }
 
-  // ---------- cenário B: desvia à matriz AGORA, recarrega, re-otimiza ----
-  // pos → matriz → ciclo otimizado de (restantes ∪ novo) → volta à matriz.
-  // Sem violação de precedência possível: TODO o ciclo é pós-matriz.
+  // ---------- scenario B: diverts to store NOW, reloads, re-optimizes ----
+  // pos → store → optimized cycle of (remaining ∪ new) → back to store.
+  // No precedence violation possible: ENTIRE cycle is post-store.
   const subB = [0, ...restantes, novoIdx];
   const mB = subB.map((a) => subB.map((b) => matriz[a][b]));
-  const seqB = sequenciar(mB, true); // [0(matriz), ...]
+  const seqB = sequenciar(mB, true); // [0(store), ...]
   const idaMatriz = matriz[1][0];
-  const esperaB = Math.max(0, pronta - idaMatriz); // chega antes do lote
+  const esperaB = Math.max(0, pronta - idaMatriz); // arrives before batch
   const cicloB = custoSequencia(mB, seqB, true);
   const duracaoB = idaMatriz + esperaB + cicloB;
   const chegadasB = new Map<number, number>();
@@ -113,7 +113,7 @@ export function avaliarCandidato(c: EntradaCandidato): ResultadoCandidato {
   }
   const entregaNovoB = chegadasB.get(novoIdx) ?? duracaoB;
 
-  // atraso das entregas atuais: chegada B (com desvio e espera) vs A
+  // delay of current deliveries: arrival B (with diversion and wait) vs A
   let atrasoMaxSeg = 0;
   let somaAtrasosSeg = 0;
   for (const r of restantes) {
@@ -158,8 +158,8 @@ export function avaliarCandidato(c: EntradaCandidato): ResultadoCandidato {
 }
 
 /**
- * Agrega candidatos (cada motoboy já avaliado) e devolve o recomendado
- * (menor score). `null` se não há candidatos.
+ * Aggregates candidates (each already evaluated delivery person) and returns the recommended one
+ * (lowest score). `null` if there are no candidates.
  */
 export function recomendar(
   candidatos: ResultadoCandidato[],

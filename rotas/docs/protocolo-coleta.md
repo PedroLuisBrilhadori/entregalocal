@@ -1,82 +1,65 @@
-# Protocolo de coleta — tracks dos trajetos
+# Collection protocol — route tracks
 
-Como gravar os trajetos completos que as companhias fazem hoje (fase 1).
-Objetivo: um GPX por viagem, nomeado certo, com dwells nas paradas.
+How to record complete trips operated by companies today (phase 1).
+Objective: one GPX per trip, correctly named, with dwells at stops.
 
 ## App
 
-**Primária: o app do entregalocal (iOS), aba "Trajeto"** — logger próprio
-(`TrackRecorder.swift`), feito exatamente para este protocolo:
+**Primary: entregalocal iOS app, "Route" tab** — custom logger (`TrackRecorder.swift`), built specifically for this protocol:
 
-- Escolhe linha/sentido/via na tela e **nomeia o arquivo sozinho** na
-  convenção abaixo (zero erro de digitação);
-- GPS Best com filtro de acurácia 30 m; ônibus parado não gera ponto
-  (gap = sinal de parada para o pipeline);
-- Grava em background (barra azul) — pode travar a tela; a autorização
-  "Always" libera isso;
-- Ao parar: GPX em Documentos → "Compartilhar" (AirDrop/WhatsApp/Arquivos)
-  → copiar p/ `rotas/tracks/raw/`;
-- Nada sai do aparelho sozinho (LGPD).
+- Choose line/direction/route variant on screen and **auto-names the file** following the convention below (zero typing errors);
+- Best GPS with 30 m accuracy filter; stopped bus generates no points (gap = stop signal for pipeline);
+- Background recording (blue banner) — screen can be locked; "Always" authorization enables this;
+- When stopped: GPX in Documents → "Share" (AirDrop/WhatsApp/Files) → copy to `rotas/tracks/raw/`;
+- Nothing leaves the device automatically (privacy protection).
 
-**Alternativas** (qualquer app que exporte GPX com timestamps serve):
-GPS Logger for Android (F-Droid; accuracy filter 15 m, intervalo 2 s,
-auto-detect ligado), OSMAnd (gravação de trilha, 3 s).
+**Alternatives** (any app exporting GPX with timestamps works):
+GPS Logger for Android (F-Droid; accuracy filter 15 m, interval 2 s, auto-detect enabled), OSMAnd (track recording, 3 s).
 
-## Antes de embarcar
+## Before boarding
 
-1. Conferir bateria ≥ 40% (uma corrida Cravinhos→RPP dura ~40–50 min).
-2. Anotar (no próprio nome do arquivo ou numa nota): **linha**, **sentido**
-   (ida = da cidade pequena pra Ribeirão; volta = o contrário), **via**
-   (A/B — só Cravinhos) e se a viagem tinha observação especial no quadro
-   (ex.: "Sai 06:50 Jd. Alvorada").
-3. Iniciar a gravação **no ponto de embarque** (não em casa) — o começo do
-   track marca a parada de origem.
-4. Celular na janela/bolsa — qualidade não importa muito (filtro de acurácia
-   cuida), o que importa é não esquecer ligado.
+1. Check battery ≥ 40% (a Cravinhos→RPP run takes ~40–50 min).
+2. Note down (in the filename itself or a note): **line**, **direction** (`ida` = from small town to Ribeirão; `volta` = reverse), **variant** (`A`/`B` — Cravinhos only) and whether the trip had special notes in the timetable (e.g., "Departs 06:50 Jd. Alvorada").
+3. Start recording **at the boarding stop** (not at home) — the start of the track marks the origin stop.
+4. Phone in window/bag — quality doesn't matter much (accuracy filter takes care of it), the important thing is not leaving it off.
 
-## Nome do arquivo (convenção — o pipeline parseia)
+## Filename (convention — parsed by pipeline)
 
 ```
-AAAA-MM-DD_linha_sentido_via.gpx
+YYYY-MM-DD_line_direction_variant.gpx
 2026-11-23_cravinhos_ida_B.gpx
-2026-11-23_jardinopolis_volta.gpx        # jardinopolis não tem via
-2026-11-23_cravinhos_ida_A_alvorada.gpx  # sufixo livre p/ obs
+2026-11-23_jardinopolis_volta.gpx        # jardinopolis has no variant
+2026-11-23_cravinhos_ida_A_alvorada.gpx  # free suffix for notes
 ```
 
-Copiar para `entregalocal/rotas/tracks/raw/` (gitignored) e rodar:
+Copy to `entregalocal/rotas/tracks/raw/` (gitignored) and run:
 
 ```bash
 python3 scripts/ingestar_track.py tracks/raw/<arquivo>.gpx --check
 ```
 
-## O que o pipeline espera do track
+## What the pipeline expects from the track
 
-- Timestamps em UTC ou local (o parser normaliza o offset do GPS).
-- Paradas reais aparecem como **dwell** (pontos parados ≥ 20 s, velocidade
-  < 1,5 m/s). Se o app grava "auto-detect", o ônibus parado não gera ponto —
-  o gap temporal vira o sinal da parada (o parser trata os dois casos).
-- Uma viagem por arquivo. Rodou errado? Apague e regrave — track sujo é pior
-  que track ausente.
+- Timestamps in UTC or local (parser normalizes GPS offset).
+- Real stops appear as **dwells** (stopped points ≥ 20 s, speed < 1.5 m/s). If the app records "auto-detect", the stopped bus generates no points — the time gap becomes the stop signal (parser handles both cases).
+- One trip per file. Ran wrong? Delete and re-record — a dirty track is worse than a missing track.
 
-## Cobertura desejada (metas da fase 1)
+## Desired coverage (phase 1 goals)
 
-| Linha/sentido/via | Mínimo de corridas |
+| Line/direction/variant | Minimum runs |
 |---|---|
 | cravinhos ida A (Anhanguera) | 2 |
 | cravinhos ida B (Bonfim) | 2 |
 | cravinhos volta A | 2 |
 | cravinhos volta B | 2 |
-| jardinopolis ida (Direto) | 2 |
+| jardinopolis ida (Direct) | 2 |
 | jardinopolis ida (São Francisco) | 1 |
 | jardinopolis volta | 2 |
-| Distritos (Jurucê/Bonfim, se embarcar neles) | opcional |
+| Districts (Jurucê/Bonfim, if boarding there) | optional |
 
-Horários diferentes (pico vs. meio-dia) valem ouro para a fase 5 — anote o
-horário no sufixo quando der: `..._A_07h.gpx`.
+Different times (peak vs. midday) are extremely valuable for phase 5 — note the time in the suffix when possible: `..._A_07h.gpx`.
 
-## Aproveite a corrida
+## Enjoy the ride
 
-- Confirmar em campo os itens `*` do quadro do site (ex.: "Marginal da
-  Permutal" nas saídas 16:00/17:00/17:30/18:10).
-- Marcar mentalmente onde o ônibus **realmente para** (ponto oficial vs.
-  "bandeirada") — as paradas detectadas do track mostram os dois.
+- Field-confirm items `*` in site timetable (e.g., "Marginal da Permutal" at departures 16:00/17:00/17:30/18:10).
+- Mentally note where the bus **actually stops** (official stop vs. flag stop) — detected track stops show both.

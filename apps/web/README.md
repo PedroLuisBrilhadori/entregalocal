@@ -1,46 +1,37 @@
-# entregalocal — dashboard web
+# entregalocal — web dashboard
 
-Dashboard do comerciante (piloto Cravinhos/SP). React + Vite + TypeScript +
-Tailwind CSS v4 + MapLibre (tiles OpenFreeMap, sem API key). Estado de servidor
-com `@tanstack/react-query` v5.
+Merchant dashboard (Cravinhos/SP pilot). React + Vite + TypeScript + Tailwind CSS v4 + MapLibre (OpenFreeMap tiles, no API key). Server state with `@tanstack/react-query` v5.
 
-## Rodar
+## Running
 
 ```bash
 pnpm install
 pnpm dev        # http://localhost:5173
 ```
 
-Copie `.env.example` para `.env.local` e ajuste se necessário:
+Copy `.env.example` to `.env.local` and adjust if needed:
 
 ```
-VITE_API_URL=http://localhost:3000   # URL da API NestJS (apps/api)
+VITE_API_URL=http://localhost:3000   # NestJS API URL (apps/api)
 ```
 
-## Comportamento offline / demo
+## Offline / demo behavior
 
-No piloto a API nem sempre está no ar: todas as listas usam `placeholderData`
-do react-query com mocks realistas de Cravinhos (`src/api/mock.ts`) e caem
-nesses mesmos mocks se a API falhar — a UI nunca quebra, só mostra um aviso
-"API offline". O **POST** de novo pedido (`/pedidos` → "Novo pedido") requer a
-API de pé; o erro aparece dentro do modal.
+During the pilot, the API is not always up: all lists use react-query's `placeholderData` with realistic Cravinhos mocks (`src/api/mock.ts`) and fall back to those same mocks if the API fails — the UI never breaks, it just shows an "API offline" warning. Creating a new order (**POST** `/orders` → "New order") requires the API to be running; the error appears inside the modal.
 
-Login é stub (`/login`): autenticação entra na fase 2 — use "Entrar como
-demonstração".
+Login is a stub (`/login`): authentication enters in phase 2 — use "Log in as demo".
 
 ## Build
 
 ```bash
 pnpm build      # tsc (typecheck) + vite build → dist/
-pnpm preview    # serve o build
+pnpm preview    # serve build
 ```
 
-## Estrutura
+## Structure
 
-- `src/api/types.ts` — DTOs espelhando o contrato da API NestJS (fonte de
-  verdade: `apps/api/src/modules/*/dtos`)
-- `src/api/client.ts` — fetch wrapper (`VITE_API_URL`) + helpers tipados
-  (pedidos, entregadores, rotas); `EMPRESA_DEMO_ID` fixo do piloto
-- `src/api/mock.ts` — dados de demonstração (Cravinhos)
-- `src/hooks/queries.ts` — hooks react-query com fallback mock
-- `src/pages/` — dashboard, pedidos, rotas (MapLibre), entregadores, login
+- `src/api/types.ts` — DTOs mirroring the NestJS API contract (source of truth: `apps/api/src/modules/*/dtos`)
+- `src/api/client.ts` — fetch wrapper (`VITE_API_URL`) + typed helpers (orders, drivers, routes); fixed pilot `EMPRESA_DEMO_ID`
+- `src/api/mock.ts` — demo data (Cravinhos)
+- `src/hooks/queries.ts` — react-query hooks with mock fallback
+- `src/pages/` — dashboard, orders, routes (MapLibre), drivers, login

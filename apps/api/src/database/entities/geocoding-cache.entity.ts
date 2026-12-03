@@ -14,13 +14,13 @@ export type GeocodingResultado = {
 };
 
 /**
- * Cache de geocoding (Nominatim público tem política de uso justo ~1 req/s).
- * Endereço de cidade pequena quase não muda: TTL longo, hit quase sempre.
+ * Geocoding cache (public Nominatim has fair use policy ~1 req/s).
+ * Small town address almost never changes: long TTL, cache hit almost always.
  */
 @Entity('geocoding_cache')
 @Index(['atualizadoEm'])
 export class GeocodingCache {
-  /** query normalizada (minúsculas, sem acento, espaços colapsados) */
+  /** normalized query (lowercase, unaccented, collapsed spaces) */
   @PrimaryColumn({ type: 'varchar', length: 200 })
   query!: string;
 

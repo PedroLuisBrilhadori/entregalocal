@@ -53,8 +53,8 @@ export function DashboardPage() {
       <EscolhaModo />
 
       <div>
-        <h1 className="text-xl font-semibold tracking-tight text-slate-900">Visão geral</h1>
-        <p className="text-sm text-slate-500">Resumo do dia de hoje na Padaria Pão Quente.</p>
+        <h1 className="text-xl font-semibold tracking-tight text-slate-900">Overview</h1>
+        <p className="text-sm text-slate-500">Summary of today at Hot Bread Bakery.</p>
       </div>
 
       <OfflineNotice show={offline} />
@@ -62,34 +62,34 @@ export function DashboardPage() {
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <StatCard
           icon={IconPackage}
-          label="Entregas hoje"
+          label="Deliveries today"
           value={String(pedidosHoje.length)}
-          sub={`${entreguesHoje} entregues · ${pedidosHoje.length - entreguesHoje} em aberto`}
+          sub={`${entreguesHoje} delivered · ${pedidosHoje.length - entreguesHoje} pending`}
         />
         <StatCard
           icon={IconRotas}
-          label="Motoboys em rota"
+          label="Couriers en route"
           value={String(motoboysEmRota)}
-          sub={`${emRota} pedido${emRota === 1 ? '' : 's'} em andamento`}
+          sub={`${emRota} order${emRota === 1 ? '' : 's'} in progress`}
         />
         <StatCard
           icon={IconClock}
-          label="Tempo médio"
+          label="Average time"
           value={`${MOCK_TEMPO_MEDIO_MIN} min`}
-          sub="por entrega (dados de demonstração)"
+          sub="per delivery (demo data)"
         />
         <StatCard
           icon={IconBattery}
-          label="Bateria média"
+          label="Average battery"
           value={`${bateriaMedia}%`}
-          sub={`${entregadores.length} entregadores cadastrados`}
+          sub={`${entregadores.length} registered couriers`}
         />
       </div>
 
       <div className="rounded-xl bg-white shadow-sm ring-1 ring-slate-200">
         <div className="flex items-center justify-between border-b border-slate-200 px-5 py-3.5">
-          <h2 className="text-sm font-semibold text-slate-900">Últimos pedidos</h2>
-          <span className="text-xs text-slate-500">{pedidos.length} no total</span>
+          <h2 className="text-sm font-semibold text-slate-900">Recent orders</h2>
+          <span className="text-xs text-slate-500">{pedidos.length} total</span>
         </div>
         <ul className="divide-y divide-slate-100">
           {ultimos.map((p) => (

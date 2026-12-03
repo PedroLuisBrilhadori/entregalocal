@@ -6,9 +6,9 @@ import {
   type GeocodingResultado,
 } from '../../database/entities/geocoding-cache.entity';
 
-/** viewbox do município de Cravinhos (docs/artefatos/poly.json) — prioriza o local */
+/** viewbox of the municipality of Cravinhos (docs/artefatos/poly.json) — prioritizes local */
 const VIEWBOX = '-47.9069,-21.4280,-47.6297,-21.1960';
-const TTL_MS = 30 * 24 * 60 * 60 * 1000; // 30 dias
+const TTL_MS = 30 * 24 * 60 * 60 * 1000; // 30 days
 
 @Injectable()
 export class GeocodingService {
@@ -38,7 +38,7 @@ export class GeocodingService {
         `&viewbox=${VIEWBOX}&addressdetails=0`;
       const r = await fetch(url, {
         headers: {
-          // política do Nominatim público: UA identificável obrigatório
+          // public Nominatim policy: identifiable UA mandatory
           'User-Agent': 'entregalocal/0.1 (github.com/PedroLuisBrilhadori)',
           'Accept-Language': 'pt-BR',
         },
@@ -61,8 +61,8 @@ export class GeocodingService {
         this.logger.warn(`Nominatim HTTP ${r.status}`);
       }
     } catch (e) {
-      // fail-soft: sem geocoding o app continua (digitação manual segue possível)
-      this.logger.warn(`Nominatim indisponível: ${String(e)}`);
+      // fail-soft: without geocoding the app continues (manual typing remains possible)
+      this.logger.warn(`Nominatim unavailable: ${String(e)}`);
       return [];
     }
 

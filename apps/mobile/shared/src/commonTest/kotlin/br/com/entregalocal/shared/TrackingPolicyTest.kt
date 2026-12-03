@@ -5,15 +5,15 @@ import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 /**
- * TrackingPolicyTest — a prova de que a máquina de estados cumpre a
- * concepção §5. Roda em commonTest (JVM + iOS) — mesma política, dois SOs.
+ * TrackingPolicyTest — proof that the state machine satisfies concepcao §5.
+ * Runs in commonTest (JVM + iOS) — same policy, two OSes.
  */
 class TrackingPolicyTest {
 
     private fun policy() = TrackingPolicy()
 
     @Test
-    fun `jornada inicia PARADO com GPS desligado`() {
+    fun `shift starts PARADO with GPS turned off`() {
         val p = policy()
         val cmds = p.onEvent(TrackingEvent.JornadaIniciada, agoraMs = 0)
         assertEquals(TrackingState.PARADO, p.estado)
@@ -21,7 +21,7 @@ class TrackingPolicyTest {
     }
 
     @Test
-    fun `movimento liga GPS em 20s balanced`() {
+    fun `motion turns GPS on at 20s balanced`() {
         val p = policy()
         p.onEvent(TrackingEvent.JornadaIniciada, agoraMs = 0)
         val cmds = p.onEvent(TrackingEvent.MovimentoDetectado(true), agoraMs = 1_000)
@@ -32,7 +32,7 @@ class TrackingPolicyTest {
     }
 
     @Test
-    fun `veiculo parado desliga GPS e envia batch`() {
+    fun `stopped vehicle turns GPS off and sends batch`() {
         val p = policy()
         p.onEvent(TrackingEvent.JornadaIniciada, 0)
         p.onEvent(TrackingEvent.MovimentoDetectado(true), 1_000)
@@ -43,7 +43,7 @@ class TrackingPolicyTest {
     }
 
     @Test
-    fun `chegada por geofence desliga GPS e envia batch`() {
+    fun `geofence arrival turns GPS off and sends batch`() {
         val p = policy()
         p.onEvent(TrackingEvent.JornadaIniciada, 0)
         p.onEvent(TrackingEvent.MovimentoDetectado(true), 1_000)
@@ -54,7 +54,7 @@ class TrackingPolicyTest {
     }
 
     @Test
-    fun `ao vivo usa 5s HIGH e volta ao estado anterior quando expira`() {
+    fun `live mode uses 5s HIGH and restores previous state when expired`() {
         val p = policy()
         p.onEvent(TrackingEvent.JornadaIniciada, 0)
         p.onEvent(TrackingEvent.MovimentoDetectado(true), 1_000)
@@ -70,7 +70,7 @@ class TrackingPolicyTest {
     }
 
     @Test
-    fun `ao vivo expirado em parado volta ao parado sem GPS`() {
+    fun `live mode expired while stopped returns to stopped without GPS`() {
         val p = policy()
         p.onEvent(TrackingEvent.JornadaIniciada, 0)
         p.onEvent(TrackingEvent.AoVivoSolicitado(ttlMs = 90_000), agoraMs = 1_000)
@@ -80,18 +80,18 @@ class TrackingPolicyTest {
     }
 
     @Test
-    fun `expiracao antes do TTL e ignorada`() {
+    fun `expiration before TTL is ignored`() {
         val p = policy()
         p.onEvent(TrackingEvent.JornadaIniciada, 0)
         p.onEvent(TrackingEvent.MovimentoDetectado(true), 1_000)
         p.onEvent(TrackingEvent.AoVivoSolicitado(ttlMs = 90_000), agoraMs = 2_000)
-        val cmds = p.onEvent(TrackingEvent.AoVivoExpirou, agoraMs = 30_000) // cedo demais
+        val cmds = p.onEvent(TrackingEvent.AoVivoExpirou, agoraMs = 30_000) // too early
         assertEquals(TrackingState.AO_VIVO, p.estado)
         assertTrue(cmds.isEmpty())
     }
 
     @Test
-    fun `bateria abaixo de 20% entra em reserva com taxa 60s mesmo movendo`() {
+    fun `battery below 20% enters reserve at 60s rate even while moving`() {
         val p = policy()
         p.onEvent(TrackingEvent.JornadaIniciada, 0)
         p.onEvent(TrackingEvent.MovimentoDetectado(true), 1_000)
@@ -102,7 +102,7 @@ class TrackingPolicyTest {
     }
 
     @Test
-    fun `reserva prevalece sobre ao vivo`() {
+    fun `reserve takes precedence over live mode`() {
         val p = policy()
         p.onEvent(TrackingEvent.JornadaIniciada, 0)
         p.onEvent(TrackingEvent.MovimentoDetectado(true), 1_000)
@@ -114,7 +114,7 @@ class TrackingPolicyTest {
     }
 
     @Test
-    fun `bateria recuperada com movimento volta a 20s`() {
+    fun `recovered battery while moving returns to 20s`() {
         val p = policy()
         p.onEvent(TrackingEvent.JornadaIniciada, 0)
         p.onEvent(TrackingEvent.MovimentoDetectado(true), 1_000)
@@ -126,7 +126,7 @@ class TrackingPolicyTest {
     }
 
     @Test
-    fun `jornada encerrada para tudo e faz upload final`() {
+    fun `ended shift stops everything and runs final upload`() {
         val p = policy()
         p.onEvent(TrackingEvent.JornadaIniciada, 0)
         p.onEvent(TrackingEvent.MovimentoDetectado(true), 1_000)
@@ -137,7 +137,7 @@ class TrackingPolicyTest {
     }
 
     @Test
-    fun `saiu da parada religa GPS de movimento`() {
+    fun `exiting stop re-enables motion GPS`() {
         val p = policy()
         p.onEvent(TrackingEvent.JornadaIniciada, 0)
         p.onEvent(TrackingEvent.MovimentoDetectado(true), 1_000)

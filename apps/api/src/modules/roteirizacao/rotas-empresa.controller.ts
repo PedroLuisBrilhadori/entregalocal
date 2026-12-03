@@ -3,7 +3,7 @@ import { PosseEmpresaGuard } from '../auth/posse-empresa.guard';
 import { ListarRotasQueryDto } from './dtos/listar-rotas.dto';
 import { RoteirizacaoService } from './roteirizacao.service';
 
-/** listagem de rotas p/ o dashboard (endpoint vive no módulo de roteirização) */
+/** route listing for the dashboard (endpoint lives in routing module) */
 @Controller('empresas/:empresaId/rotas')
 @UseGuards(PosseEmpresaGuard)
 export class RotasDaEmpresaController {

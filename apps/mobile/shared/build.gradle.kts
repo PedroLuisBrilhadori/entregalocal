@@ -15,11 +15,11 @@ kotlin {
     androidTarget()
     iosX64()
     iosArm64()
-    // jvm para rodar os testes da policy rápido no host (gradle :shared:jvmTest)
+    // jvm to run policy tests quickly on the host (gradle :shared:jvmTest)
     jvm()
 
-    // app iOS consome este módulo via CocoaPods (pod 'shared') — podspec
-    // gerado aqui; integração no ios/README.md
+    // iOS app consumes this module via CocoaPods (pod 'shared') — podspec
+    // generated here; integration steps in ios/README.md
     cocoapods {
         version = "0.1.0"
         summary = "entregalocal shared — tracking policy + domain + API client"

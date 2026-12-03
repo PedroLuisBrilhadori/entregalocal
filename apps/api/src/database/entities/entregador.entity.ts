@@ -30,7 +30,7 @@ export class Entregador {
   @Column({ type: 'enum', enum: ['offline', 'disponivel', 'em_rota'], default: 'offline' })
   status!: EntregadorStatus;
 
-  /** LGPD: localização só é coletada com consentimento explícito e vigente. */
+  /** LGPD: location is only collected with explicit and current consent. */
   @Column({ type: 'boolean', default: false })
   consentimentoLocalizacao!: boolean;
 

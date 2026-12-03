@@ -14,29 +14,29 @@ import type {
   RotaApi,
 } from './types';
 
-/** Empresa do piloto Cravinhos/SP — fallback quando não há sessão logada
- *  (modo demonstração). */
+/** Cravinhos/SP pilot company — fallback when there is no logged-in session
+ *  (demo mode). */
 export const EMPRESA_DEMO_ID = '00000000-0000-4000-8000-000000000001';
 
-/** Origem fixa das rotas da empresa demo (centro de Cravinhos/SP).
- *  Fase 2: passa a vir do cadastro da empresa. */
+/** Fixed origin for demo company routes (Cravinhos/SP center).
+ *  Phase 2: will come from company registration. */
 export const ORIGEM_DEMO = { lat: -21.3403, lon: -47.7292 };
 
 const API_URL = import.meta.env.VITE_API_URL ?? 'http://localhost:3000';
 
-/** id da empresa ativa: da sessão logada, ou a demo quando deslogado.
- *  Consultado NA HORA da chamada (a sessão pode mudar a qualquer momento na
- *  vida da aba) — por isso os métodos do `api` chamam esta função, não uma
- *  constante avaliada em carga de módulo. (Exportada p/ o client de captura
- *  reusar a mesma resolução de tenant.) */
+/** Active company ID: from logged-in session, or demo when logged out.
+ *  Queried AT CALL TIME (session can change at any time during tab lifetime)
+ *  — that's why `api` methods call this function, not a constant evaluated
+ *  at module load. (Exported for capture client to reuse the same tenant
+ *  resolution). */
 export function empresaIdAtual(): string {
   return empresaAtiva() ?? EMPRESA_DEMO_ID;
 }
 
-/** Wrapper de fetch compartilhado (client de captura reusa o mesmo). */
+/** Shared fetch wrapper (capture client reuses the same). */
 export async function request<T>(path: string, init?: RequestInit): Promise<T> {
   let res: Response;
-  const token = tokenAtual(); // Authorization é opcional na API — só envia logado
+  const token = tokenAtual(); // Authorization is optional on API — only send when logged in
   try {
     res = await fetch(`${API_URL}${path}`, {
       ...init,
@@ -47,9 +47,9 @@ export async function request<T>(path: string, init?: RequestInit): Promise<T> {
       },
     });
   } catch {
-    // fetch só rejeita em erro de rede (API offline, CORS...) — normalizamos
-    // para o react-query cair no fallback mock sem stack trace no console.
-    throw new Error(`API indisponível (${API_URL}) — verifique se apps/api está no ar`);
+    // fetch only rejects on network error (offline API, CORS...) — normalized
+    // so react-query falls back to mock without console stack trace.
+    throw new Error(`API unavailable (${API_URL}) — check if apps/api is running`);
   }
 
   if (!res.ok) {
@@ -58,9 +58,9 @@ export async function request<T>(path: string, init?: RequestInit): Promise<T> {
       const body = (await res.json()) as { message?: unknown };
       if (typeof body.message === 'string') detalhe = body.message;
     } catch {
-      // corpo não-JSON — mantém o status como detalhe
+      // Non-JSON body — keep status as detail
     }
-    throw new Error(`Erro ${res.status} em ${path}: ${detalhe}`);
+    throw new Error(`Error ${res.status} at ${path}: ${detalhe}`);
   }
 
   return (await res.json()) as T;
@@ -88,35 +88,35 @@ export const api = {
       }),
   },
   rotas: {
-    /** GET /empresas/:empresaId/rotas?data=YYYY-MM-DD (sem data = todas) */
+    /** GET /empresas/:empresaId/rotas?data=YYYY-MM-DD (no date = all) */
     list: (data?: string) =>
       request<RotaApi[]>(
         `/empresas/${empresaIdAtual()}/rotas${data ? `?data=${data}` : ''}`,
       ),
-    /** POST /rotas/planejar — sequencia os pedidos de UM entregador */
+    /** POST /rotas/planejar — sequences orders for ONE driver */
     planejar: (dto: PlanejarRotaDto) =>
       request<PlanejarRotaResultado>('/rotas/planejar', {
         method: 'POST',
         body: JSON.stringify(dto),
       }),
-    /** POST /rotas/planejar-lote — distribui pedidos entre vários entregadores */
+    /** POST /rotas/planejar-lote — distributes orders among multiple drivers */
     planejarLote: (dto: PlanejarLoteDto) =>
       request<PlanejarLoteResultado>('/rotas/planejar-lote', {
         method: 'POST',
         body: JSON.stringify(dto),
       }),
-    /** DELETE /rotas/:id — exclui a rota; pedidos das paradas voltam p/ 'criado' */
+    /** DELETE /rotas/:id — deletes route; stop orders go back to 'criado' */
     excluir: (id: string) =>
       request<ExcluirRotaResultado>(`/rotas/${id}`, { method: 'DELETE' }),
   },
   geocoding: {
-    /** GET /geocoding/buscar?q= — proxy Nominatim com cache de 30 dias na API */
+    /** GET /geocoding/buscar?q= — Nominatim proxy with 30-day cache on API */
     buscar: (q: string) =>
       request<GeocodingResultado[]>(`/geocoding/buscar?q=${encodeURIComponent(q)}`),
   },
   publico: {
-    /** GET /publico/pedidos/:pedidoId/acompanhar — link do cliente final,
-     *  sem auth (o UUID do pedido é o segredo). */
+    /** GET /publico/pedidos/:pedidoId/acompanhar — end customer link,
+     *  without auth (order UUID is the secret). */
     acompanhar: (pedidoId: string) =>
       request<AcompanharPedido>(`/publico/pedidos/${pedidoId}/acompanhar`),
   },

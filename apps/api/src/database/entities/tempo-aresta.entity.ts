@@ -6,9 +6,9 @@ import {
 } from 'typeorm';
 
 /**
- * O "aprende com o uso": tempo real observado por aresta × faixa horária,
- * recalibrando os pesos do OSRM. GLOBAL (não por empresa) — o trânsito da
- * cidade beneficia todas as empresas (efeito rede). Fase 2.
+ * "Learns from usage": real time observed per edge × time slot,
+ * recalibrating OSRM weights. GLOBAL (not per company) — city traffic
+ * benefits all companies (network effect). Phase 2.
  */
 @Entity('tempo_arestas')
 @Index(['arestaId', 'faixaHoraria'], { unique: true })
@@ -16,15 +16,15 @@ export class TempoAresta {
   @PrimaryGeneratedColumn('uuid')
   id!: string;
 
-  /** id do way OSM (ou hash origem→destino) */
+  /** OSM way id (or origin->destination hash) */
   @Column({ type: 'varchar', length: 64 })
   arestaId!: string;
 
-  /** faixa horária (ex.: "11:30-13:00") ou dia-da-semana+faixa */
+  /** time slot (e.g. "11:30-13:00") or day-of-week+slot */
   @Column({ type: 'varchar', length: 24 })
   faixaHoraria!: string;
 
-  /** mediana móvel em segundos */
+  /** moving median in seconds */
   @Column({ type: 'integer' })
   tempoMedioS!: number;
 

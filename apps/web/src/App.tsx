@@ -12,9 +12,8 @@ import { MeuDiaPage } from './pages/MeuDiaPage';
 import { PedidosPage } from './pages/PedidosPage';
 
 /**
- * Um badge com status inesperado derrubou o app inteiro uma vez (tela
- * preta em /rotas). Boundary defensivo: degrade com mensagem, não com
- * página morta.
+ * An unexpected status badge crashed the entire app once (black screen on /routes).
+ * Defensive boundary: degrade with a message, not a dead page.
  */
 class ErrorBoundary extends Component<{ children: ReactNode }, { erro: Error | null }> {
   state = { erro: null as Error | null };
@@ -24,24 +23,24 @@ class ErrorBoundary extends Component<{ children: ReactNode }, { erro: Error | n
   }
 
   componentDidCatch(_: Error, info: ErrorInfo) {
-    console.error('Erro não tratado na UI:', info.componentStack);
+    console.error('Uncaught UI error:', info.componentStack);
   }
 
   render() {
     if (this.state.erro) {
       return (
         <div className="flex h-screen flex-col items-center justify-center gap-3 bg-slate-50 p-6 text-center">
-          <p className="text-lg font-semibold text-slate-900">Algo deu errado nesta tela</p>
+          <p className="text-lg font-semibold text-slate-900">Something went wrong on this screen</p>
           <p className="max-w-md text-sm text-slate-500">
-            A página encontrou um erro inesperado. Os dados não foram perdidos —
-            recarregue para continuar.
+            The page encountered an unexpected error. Data was not lost —
+            reload to continue.
           </p>
           <button
             type="button"
             onClick={() => location.reload()}
             className="mt-2 rounded-lg bg-teal-600 px-4 py-2 text-sm font-semibold text-white hover:bg-teal-700"
           >
-            Recarregar
+            Reload
           </button>
         </div>
       );
@@ -50,20 +49,20 @@ class ErrorBoundary extends Component<{ children: ReactNode }, { erro: Error | n
   }
 }
 
-// MapLibre é pesado (~1MB) — só carrega quem abre /rotas.
+// MapLibre is heavy (~1MB) — only loads when opening /routes.
 const RotasPage = lazy(() =>
   import('./pages/RotasPage').then((m) => ({ default: m.RotasPage })),
 );
 
-// Página pública do cliente final (link de WhatsApp) — carrega MapLibre
-// também; lazy pra não pesar o bundle inicial do dashboard.
+// End customer public page (WhatsApp link) — also loads MapLibre;
+// lazy so it doesn't weigh down the initial dashboard bundle.
 const AcompanharPage = lazy(() =>
   import('./pages/AcompanharPage').then((m) => ({ default: m.AcompanharPage })),
 );
 
-/** Rota index: mesma URL, dois produtos — conta 'motorista' abre "Meu dia"
- *  (captura por foto + rota própria), conta 'loja' abre o dashboard de
- *  gestão. Modo indefinido (demo/offline) = loja, que é o que sempre existiu. */
+/** Index route: same URL, two products — 'driver' account opens "My day"
+ *  (photo capture + own route), 'store' account opens management dashboard.
+ *  Undefined mode (demo/offline) = store, which is what always existed. */
 function InicioPage() {
   return useLayoutMotorista() ? <MeuDiaPage /> : <DashboardPage />;
 }
@@ -71,7 +70,7 @@ function InicioPage() {
 const queryClient = new QueryClient({
   defaultOptions: {
     queries: {
-      retry: false, // cai rápido no fallback mock (piloto roda sem API às vezes)
+      retry: false, // fails fast to mock fallback (pilot sometimes runs without API)
       refetchOnWindowFocus: false,
       staleTime: 30_000,
     },
@@ -79,8 +78,8 @@ const queryClient = new QueryClient({
 });
 
 export default function App() {
-  // token sem me na carga (sessão pela metade) → valida com GET /auth/me;
-  // 401 limpa o storage silenciosamente e segue em modo demo.
+  // token without me on load (half session) → validates with GET /auth/me;
+  // 401 clears storage silently and continues in demo mode.
   useValidarSessaoNaCarga();
 
   return (
@@ -90,20 +89,20 @@ export default function App() {
           <Routes>
           <Route path="/login" element={<LoginPage />} />
 
-          {/* Fim do fluxo SSO — o backend da API redireciona para cá com
-              ?token=<jwt> (ou ?erro=). Fora do Layout: tela standalone. */}
+          {/* End of SSO flow — API backend redirects here with
+              ?token=<jwt> (or ?erro=). Outside Layout: standalone screen. */}
           <Route path="/auth-callback" element={<AuthCallbackPage />} />
 
-          {/* Acompanhamento público do cliente final — FORA do Layout do
-              dashboard: sem sidebar/topbar/login, página standalone
-              mobile-first (quem abre está no celular, vindo de um link). */}
+          {/* End customer public tracking — OUTSIDE Dashboard Layout:
+              no sidebar/topbar/login, mobile-first standalone page
+              (whoever opens is on mobile, coming from a link). */}
           <Route
             path="/acompanhar/:pedidoId"
             element={
               <Suspense
                 fallback={
                   <div className="flex h-screen items-center justify-center text-sm text-slate-400">
-                    Carregando…
+                    Loading...
                   </div>
                 }
               >
@@ -121,7 +120,7 @@ export default function App() {
                 <Suspense
                   fallback={
                     <div className="flex h-64 items-center justify-center text-sm text-slate-400">
-                      Carregando mapa…
+                      Loading map...
                     </div>
                   }
                 >

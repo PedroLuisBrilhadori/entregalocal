@@ -1,16 +1,16 @@
 import SwiftUI
 
-// Tela "Registrar trajeto" — PoC rotas/ (mapear linhas de ônibus da região).
-// Ferramenta de CAMPO do mantenedor/pesquisador: escolhe linha/sentido/via,
-// grava a corrida e exporta o GPX na convenção do pipeline
-// (rotas/docs/protocolo-coleta.md) — depois é `ingestar_track.py` e o mapa
-// aparece no transit.example.com.
+// "Record route" screen — PoC routes/ (mapping regional bus lines).
+// Maintainer/researcher FIELD tool: chooses line/direction/via,
+// records the run and exports GPX following pipeline conventions
+// (rotas/docs/protocolo-coleta.md) — then `ingestar_track.py` runs and the map
+// appears on the public transit site.
 //
-// A UI só OBSERVA o TrackRecorder (mesmo padrão da JornadaView). Paleta
-// local = mesma do JornadaView (dark, uso na rua).
+// UI only OBSERVES TrackRecorder (same pattern as JornadaView). Local palette
+// = same as JornadaView (dark mode, street use).
 
-private let corSucesso = Color(hex: 0x81C784)   // verde (gravando)
-private let corPerigo = Color(hex: 0xE57373)    // vermelho (parar/descartar)
+private let corSucesso = Color(hex: 0x81C784)   // green (recording)
+private let corPerigo = Color(hex: 0xE57373)    // red (stop/discard)
 private let corTextoSuave = Color(hex: 0x9AA4AD)
 private let corFundo = Color(hex: 0x101418)
 private let corSuperficie = Color(hex: 0x161B20)
@@ -18,21 +18,21 @@ private let corSuperficie = Color(hex: 0x161B20)
 struct RegistrarTrajetoView: View {
     @EnvironmentObject private var gravador: TrackRecorder
 
-    // seleção antes de iniciar (vira ConfigCorrida no botão Iniciar)
+    // selection before starting (becomes ConfigCorrida on Start button)
     @State private var linha = "cravinhos"
     @State private var sentido = "ida"
     @State private var via = "A"
 
-    // ticker p/ duração/velocidade média andarem com o relógio
+    // ticker for duration/average speed to track the clock
     @State private var agora = Date()
     private let ticker = Timer.publish(every: 1, on: .main, in: .common).autoconnect()
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 14) {
-                Text("Registrar trajeto")
+                Text("Record Route")
                     .font(.title2.bold())
-                Text("Grave a corrida de ônibus inteira (do embarque ao destino) — vira traçado e paradas no site do onibus.")
+                Text("Record the entire bus trip (from boarding to destination) — generates track and stops on the public transit site.")
                     .font(.footnote)
                     .foregroundColor(corTextoSuave)
 
@@ -53,14 +53,14 @@ struct RegistrarTrajetoView: View {
                         gravador.iniciar()
                     }
                 } label: {
-                    Text(gravador.ui.gravando ? "Parar e salvar GPX" : "Iniciar gravação")
+                    Text(gravador.ui.gravando ? "Stop and Save GPX" : "Start Recording")
                         .frame(maxWidth: .infinity)
                 }
                 .buttonStyle(.borderedProminent)
                 .tint(gravador.ui.gravando ? corPerigo : corSucesso)
 
                 if gravador.ui.gravando {
-                    Text("Pode travar a tela ou minimizar o app — a barra azul indica a gravação. Comece a gravar NO ponto de embarque.")
+                    Text("You can lock the screen or minimize the app — the blue bar indicates recording. Start recording AT the boarding point.")
                         .font(.footnote)
                         .foregroundColor(corTextoSuave)
                 }
@@ -84,7 +84,7 @@ struct RegistrarTrajetoView: View {
     }
 }
 
-// MARK: - formulário (config da corrida)
+// MARK: - form (trip config)
 
 private struct FormularioCorrida: View {
     @Binding var linha: String
@@ -93,15 +93,15 @@ private struct FormularioCorrida: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Picker("Linha", selection: $linha) {
+            Picker("Line", selection: $linha) {
                 Text("Cravinhos ⇄ Ribeirão").tag("cravinhos")
                 Text("Jardinópolis ⇄ Ribeirão").tag("jardinopolis")
             }
             .pickerStyle(.segmented)
 
-            Picker("Sentido", selection: $sentido) {
-                Text("Ida (→ Ribeirão)").tag("ida")
-                Text("Volta (← Ribeirão)").tag("volta")
+            Picker("Direction", selection: $sentido) {
+                Text("Outbound (→ Ribeirão)").tag("ida")
+                Text("Inbound (← Ribeirão)").tag("volta")
             }
             .pickerStyle(.segmented)
 
@@ -116,7 +116,7 @@ private struct FormularioCorrida: View {
             let cfg = ConfigCorrida(linha: linha, sentido: sentido,
                                     via: linha == "cravinhos" ? via : "")
             VStack(alignment: .leading, spacing: 3) {
-                Text("Arquivo que vai gerar")
+                Text("Generated file name")
                     .font(.footnote)
                     .foregroundColor(corTextoSuave)
                 Text(cfg.nomeArquivo)
@@ -131,7 +131,7 @@ private struct FormularioCorrida: View {
     }
 }
 
-// MARK: - stats ao vivo
+// MARK: - live stats
 
 private struct CardStatsGravacao: View {
     @ObservedObject var recorder: TrackRecorder
@@ -142,17 +142,17 @@ private struct CardStatsGravacao: View {
             HStack {
                 Circle().fill(corSucesso).frame(width: 10, height: 10)
                     .opacity(0.5 + 0.5 * sin(agora.timeIntervalSince1970 * 2 * .pi / 1.6))
-                Text("GRAVANDO")
+                Text("RECORDING")
                     .font(.footnote.bold())
                     .foregroundColor(corSucesso)
             }
             .frame(maxWidth: .infinity)
 
             HStack(spacing: 12) {
-                StatGravacao(titulo: "pontos", valor: "\(recorder.ui.pontos)")
-                StatGravacao(titulo: "distância", valor: String(format: "%.1f km", recorder.ui.distanciaM / 1000))
-                StatGravacao(titulo: "tempo", valor: Self.fmtDuracao(agora.timeIntervalSince(recorder.ui.iniciadoEm ?? agora)))
-                StatGravacao(titulo: "vel. média", valor: velMedia)
+                StatGravacao(titulo: "points", valor: "\(recorder.ui.pontos)")
+                StatGravacao(titulo: "distance", valor: String(format: "%.1f km", recorder.ui.distanciaM / 1000))
+                StatGravacao(titulo: "time", valor: Self.fmtDuracao(agora.timeIntervalSince(recorder.ui.iniciadoEm ?? agora)))
+                StatGravacao(titulo: "avg speed", valor: velMedia)
             }
         }
         .padding(14)
@@ -187,7 +187,7 @@ private struct StatGravacao: View {
     }
 }
 
-// MARK: - exportação do GPX gravado
+// MARK: - recorded GPX export
 
 private struct CardExportacao: View {
     let arquivo: URL
@@ -195,7 +195,7 @@ private struct CardExportacao: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text("GPX gravado")
+            Text("Recorded GPX")
                 .font(.headline)
             Text(arquivo.lastPathComponent)
                 .font(.system(.footnote, design: .monospaced))
@@ -203,14 +203,14 @@ private struct CardExportacao: View {
 
             HStack(spacing: 10) {
                 ShareLink(item: arquivo) {
-                    Label("Compartilhar GPX", systemImage: "square.and.arrow.up")
+                    Label("Share GPX", systemImage: "square.and.arrow.up")
                         .frame(maxWidth: .infinity)
                 }
                 .buttonStyle(.borderedProminent)
                 .tint(corSucesso)
 
                 Button(action: onDescartar) {
-                    Label("Descartar", systemImage: "trash")
+                    Label("Discard", systemImage: "trash")
                 }
                 .buttonStyle(.bordered)
                 .tint(corPerigo)
@@ -222,12 +222,13 @@ private struct CardExportacao: View {
     }
 }
 
-// MARK: - rodapé LGPD
+// MARK: - LGPD footer
 
 private struct RodapeLGPD: View {
     var body: some View {
-        Text("O trajeto é dado pessoal de localização (LGPD): fica só neste aparelho até você exportar — nada é enviado automaticamente. No pipeline (entregalocal/rotas), o track bruto nunca é commitado.")
+        Text("The route is personal location data (LGPD): it remains solely on this device until you export — nothing is uploaded automatically. In the pipeline (entregalocal/rotas), raw tracks are never committed.")
             .font(.caption2)
             .foregroundColor(corTextoSuave)
     }
 }
+

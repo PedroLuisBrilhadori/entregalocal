@@ -13,7 +13,7 @@ class BuscarQuery {
 export class GeocodingController {
   constructor(private readonly service: GeocodingService) {}
 
-  /** autocomplete de endereço (proxy Nominatim + cache local de 30 dias) */
+  /** address autocomplete (Nominatim proxy + 30-day local cache) */
   @Get('buscar')
   buscar(@Query() query: BuscarQuery) {
     return this.service.buscar(query.q);

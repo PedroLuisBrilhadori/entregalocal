@@ -35,8 +35,7 @@ installing anything.
 Small merchants in interior cities (bakeries, pharmacies, restaurants)
 that have their own motoboy and today dispatch by WhatsApp and intuition;
 and marketplace delivery drivers who receive paper/photo batch lists and
-want their day organized. See `docs/concepcao.md` for the product thesis
-(Portuguese).
+want their day organized. See `docs/concepcao.md` for the product thesis.
 
 ## Stack
 
@@ -82,7 +81,7 @@ without the API, the dashboard falls back to fictional demo data.
 - **Business data** (companies, orders, riders, routes, telemetry) in the
   Postgres/PostGIS volume under `infra/pgdata/` (port 5436).
 - **Raw GPS tracks** (`rotas/tracks/raw/`) are personal location data
-  (LGPD) and stay local only — gitignored, never committed. Same policy
+  and stay local only — gitignored, never committed. Same policy
   for processed tracks.
 - **The city graph** (`infra/osrm/data/`) is generated from the versioned
   OSM extract in `docs/artefatos/osm-cidade.xml`; regeneration steps in
@@ -90,12 +89,12 @@ without the API, the dashboard falls back to fictional demo data.
 - **Map and POI data derived from OpenStreetMap** are ODbL-licensed;
   attribution required if you reuse them.
 - **Seed/demo data** (`apps/api/src/database/seed.ts`) is entirely
-  fictional (demo store "Padaria Pão Quente", invented customers).
+  fictional (demo store "Warm Bread Bakery", invented customers).
 
 ## Docs
 
 - `docs/concepcao.md` — master product document: domain, battery
-  constraints, LGPD posture, decision log (Portuguese).
+  constraints, privacy posture, decision log.
 - `docs/api-rotas.md` — Routing-as-a-Service API reference.
 - `docs/decisao-mobile-kmp.md` — why mobile is native-dual KMP.
 - `docs/authentik-dev.md` — local SSO dev setup and gotchas.

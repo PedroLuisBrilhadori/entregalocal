@@ -46,7 +46,7 @@ export class Pedido {
   @Column({ type: 'double precision', nullable: true })
   lon?: number | null;
 
-  /** comum no interior: motoboy cobra na entrega */
+  /** common in small towns: delivery person collects payment on delivery */
   @Column({ type: 'numeric', precision: 10, scale: 2, nullable: true })
   valorCobrar?: string | null;
 
@@ -62,13 +62,13 @@ export class Pedido {
   @Column({ type: 'uuid', nullable: true })
   entregadorId?: string | null;
 
-  /** janela de entrega combinada com o cliente */
+  /** delivery time window agreed with the customer */
   @Column({ type: 'timestamptz', nullable: true })
   entregarAte?: Date | null;
 
   /**
-   * Quando o pedido fica pronto para RETIRADA na matriz (gatilho do despacho
-   * dinâmico — decisão de recarga). null = pronto assim que criado.
+   * When the order is ready for PICKUP at the store (trigger of dynamic
+   * dispatch — reload decision). null = ready as soon as created.
    */
   @Column({ type: 'timestamptz', nullable: true })
   prontoEm?: Date | null;

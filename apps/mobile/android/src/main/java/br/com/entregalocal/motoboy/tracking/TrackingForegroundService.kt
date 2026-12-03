@@ -50,26 +50,26 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withTimeoutOrNull
 
 /**
- * Foreground service do rastreio REAL (docs/concepcao.md §5 — bateria é
- * requisito de nível 0). Sem Hilt: serviço puro que EXECUTA a
- * [TrackingPolicy] do shared KMP como fonte de verdade.
+ * Foreground service for REAL tracking (docs/concepcao.md §5 — battery is a
+ * tier-0 requirement). No Hilt: plain service that EXECUTES [TrackingPolicy]
+ * from shared KMP as the source of truth.
  *
- * Contrato de threads da policy ("single actor"): TODOS os onEvent passam pela
- * main thread do serviço — onStartCommand roda nela, os receivers entregam
- * nela, o callback do FusedLocation é registrado no main looper e o timer de
- * TTL usa um Handler do main. Upload roda em coroutines (não toca a policy).
+ * Policy threading contract ("single actor"): ALL onEvent calls go through the
+ * service's main thread — onStartCommand runs on it, receivers deliver on it,
+ * the FusedLocation callback is registered on the main looper, and the TTL
+ * timer uses a main Handler. Uploads run in coroutines (never touching policy).
  *
- * Bateria: nenhum wake lock manual (o FusedLocation gerencia os seus) e o GPS
- * só fica ligado nos estados com config (EM_MOVIMENTO/AO_VIVO/RESERVA) — a
- * policy garante; este serviço apenas obedece aos comandos, nunca contorna.
+ * Battery: no manual wake locks (FusedLocation manages its own) and GPS only
+ * stays on in states with a config (EM_MOVIMENTO/AO_VIVO/RESERVA) — the policy
+ * enforces this; this service strictly obeys its commands and never bypasses it.
  */
 class TrackingForegroundService : Service() {
 
-    // ---- fonte de verdade e vizinhança ----
+    // ---- source of truth and collaborators ----
 
     private val policy = TrackingPolicy()
     private val store = TrackingStore()
-    private val api = ApiClient() // TODO(config): baseUrl por ambiente (10.0.2.2 = emulador)
+    private val api = ApiClient() // TODO(config): baseUrl per environment (10.0.2.2 = emulator)
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val handler = Handler(Looper.getMainLooper())
     private val mutexUpload = Mutex()
@@ -83,10 +83,10 @@ class TrackingForegroundService : Service() {
     private var ultimoNivelBateria: Float? = null
     private var ultimaBateriaPct = -1
 
-    // ---- PendingIntents dos triggers do SO ----
+    // ---- OS trigger PendingIntents ----
 
-    // MUTABLE (API 31+): o SO anexa extras no disparo (transição do geofence /
-    // resultado da atividade). Constante inlined no compile — seguro pré-31.
+    // MUTABLE (API 31+): the OS attaches extras when firing (geofence transition /
+    // activity result). Compile-time inlined constant — safe pre-31.
     private val flagsPendingIntent: Int
         get() = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_MUTABLE
@@ -112,9 +112,9 @@ class TrackingForegroundService : Service() {
         )
     }
 
-    // ---- sensores ----
+    // ---- sensors ----
 
-    /** Callback do FusedLocation (main looper): cada fix vira PontoTelemetria na fila. */
+    /** FusedLocation callback (main looper): each fix becomes a PontoTelemetria in the queue. */
     private val locationCallback = object : LocationCallback() {
         override fun onLocationResult(result: LocationResult) {
             val pontos = result.locations.map { loc ->
@@ -125,12 +125,12 @@ class TrackingForegroundService : Service() {
                     precisaoM = if (loc.hasAccuracy()) loc.accuracy.toDouble() else null,
                     nivelBateria = ultimoNivelBateria?.toDouble(),
                     estado = policy.estado.name,
-                    capturadoEm = loc.time, // epoch ms do fix
+                    capturadoEm = loc.time, // fix epoch ms
                 )
             }
             if (pontos.isEmpty()) return
             pontos.forEach { store.adicionar(it) }
-            TrackingBus.log("+${pontos.size} ponto(s) [${policy.estado.name}]") // sem coordenadas — LGPD
+            TrackingBus.log("+${pontos.size} point(s) [${policy.estado.name}]") // no coordinates — LGPD
             if (TRACKING_CONFIGS[policy.estado]?.uploadImediato == true) {
                 dispararUpload("upload_imediato_ao_vivo")
             } else {
@@ -139,7 +139,7 @@ class TrackingForegroundService : Service() {
         }
     }
 
-    /** Bateria sem polling: ACTION_BATTERY_CHANGED é sticky — chega sozinha a cada mudança. */
+    /** Battery without polling: ACTION_BATTERY_CHANGED is sticky — arrives automatically on change. */
     private val bateriaReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
             val i = intent ?: return
@@ -149,26 +149,26 @@ class TrackingForegroundService : Service() {
             if (level < 0 || scale <= 0) return
             val fracao = level.toFloat() / scale
             val pct = (fracao * 100).toInt()
-            if (pct == ultimaBateriaPct) return // dispara à toa (plug, voltage); só 1% conta
+            if (pct == ultimaBateriaPct) return // fires spuriously (plug, voltage); only 1% changes matter
             ultimaBateriaPct = pct
             ultimoNivelBateria = fracao
             aplicarEvento(TrackingEvent.NivelBateria(fracao), "NivelBateria($pct%)")
         }
     }
 
-    /** TTL do ao_vivo: a policy revalida o prazo no disparo (renovação estendeu = no-op). */
+    /** Live TTL: policy revalidates the deadline when fired (renewal extended = no-op). */
     private val ttlRunnable = Runnable {
         aplicarSeJornada("AoVivoExpirou(timer)") { TrackingEvent.AoVivoExpirou }
     }
 
-    // ---- ciclo de vida ----
+    // ---- lifecycle ----
 
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onCreate() {
         super.onCreate()
         criarCanalNotificacao()
-        // reset defensivo: instância nova = estado novo (processo pode sobreviver ao service)
+        // defensive reset: new instance = new state (process can outlive the service)
         TrackingBus.publicar { it.copy(jornadaAtiva = false, estado = TrackingState.PARADO, aoVivoAteMs = 0) }
     }
 
@@ -189,22 +189,22 @@ class TrackingForegroundService : Service() {
             ACAO_EVENTO_CHEGOU -> aplicarSeJornada("ChegouNaParada(debug)") { TrackingEvent.ChegouNaParada }
             ACAO_EVENTO_SAIU -> aplicarSeJornada("SaiuDaParada(debug)") { TrackingEvent.SaiuDaParada }
         }
-        // START_NOT_STICKY: se o SO matar, a jornada morre junto — o motoboy
-        // relança pelo botão (fase 2 pode persistir e retomar).
+        // START_NOT_STICKY: if the OS kills it, the shift dies with it — the courier
+        // relaunches via button (phase 2 can persist and resume).
         return START_NOT_STICKY
     }
 
     private fun iniciarJornada() {
-        // foreground ANTES de qualquer async (janela de 5 s do startForegroundService)
+        // foreground BEFORE any async work (5 s startForegroundService window)
         iniciarComoForeground()
-        if (jornadaAtiva) return // START duplicado: idempotente
+        if (jornadaAtiva) return // duplicate START: idempotent
         jornadaAtiva = true
 
         ContextCompat.registerReceiver(
             this,
             bateriaReceiver,
             IntentFilter(Intent.ACTION_BATTERY_CHANGED),
-            ContextCompat.RECEIVER_NOT_EXPORTED, // broadcast de sistema: flag é ignorada
+            ContextCompat.RECEIVER_NOT_EXPORTED, // system broadcast: flag is ignored
         )
         armarGeofences()
         iniciarActivityRecognition()
@@ -218,8 +218,8 @@ class TrackingForegroundService : Service() {
             stopSelf()
             return
         }
-        jornadaAtiva = false // antes do evento p/ não recriar notificação no apply
-        aplicarEvento(TrackingEvent.JornadaEncerrada, "JornadaEncerrada") // → EnviarBatch final
+        jornadaAtiva = false // before event so apply does not recreate notification
+        aplicarEvento(TrackingEvent.JornadaEncerrada, "JornadaEncerrada") // → final EnviarBatch
         desarmarSensores()
         stopForeground(STOP_FOREGROUND_REMOVE)
         stopSelf()
@@ -228,25 +228,25 @@ class TrackingForegroundService : Service() {
     override fun onDestroy() {
         super.onDestroy()
         if (jornadaAtiva) {
-            // destruído sem STOP explícito (stopService externo / kill): encerra best-effort
+            // destroyed without explicit STOP (external stopService / kill): best-effort stop
             jornadaAtiva = false
             aplicarEvento(TrackingEvent.JornadaEncerrada, "JornadaEncerrada(destroy)")
         }
-        desarmarSensores() // idempotente
+        desarmarSensores() // idempotent
         TrackingBus.publicar { it.copy(jornadaAtiva = false, aoVivoAteMs = 0) }
-        // O upload final (JornadaEncerrada → EnviarBatch) pode estar em voo: o
-        // scope sobrevive ao service como objeto vivo no processo por uma janela
-        // de graça e então se auto-cancela. Falha = pontos ficam na fila (perdida
-        // só se o processo morrer — SQLDelight na fase 2 resolve em disco).
+        // The final upload (JornadaEncerrada → EnviarBatch) may be in flight: the
+        // scope outlives the service as a live object in the process for a grace
+        // window and then cancels itself. Failure = points stay in queue (lost
+        // only if the process dies — SQLDelight in phase 2 solves this on disk).
         serviceScope.launch {
             delay(GRACA_UPLOAD_FINAL_MS)
             serviceScope.cancel()
         }
     }
 
-    /** Desliga TUDO que gasta bateria; seguro chamar mais de uma vez. */
+    /** Turns off EVERYTHING that drains battery; safe to call more than once. */
     private fun desarmarSensores() {
-        handler.removeCallbacksAndMessages(null) // mata o timer de TTL
+        handler.removeCallbacksAndMessages(null) // kills the TTL timer
         fusedClient.removeLocationUpdates(locationCallback)
         geofencingClient.removeGeofences(geofencePendingIntent)
         activityClient?.removeActivityUpdates(activityPendingIntent)
@@ -256,16 +256,16 @@ class TrackingForegroundService : Service() {
         try {
             unregisterReceiver(bateriaReceiver)
         } catch (_: IllegalArgumentException) {
-            // já desregistrado
+            // already unregistered
         }
     }
 
-    // ---- execução da policy ----
+    // ---- policy execution ----
 
-    /** Aplica um evento na policy (main thread) e executa os comandos emitidos. */
+    /** Applies an event to the policy (main thread) and executes the emitted commands. */
     private fun aplicarEvento(evento: TrackingEvent, rotulo: String) {
         val comandos = policy.onEvent(evento, System.currentTimeMillis())
-        val acoes = comandos.joinToString(", ", transform = ::descreverComando).ifEmpty { "nenhum comando" }
+        val acoes = comandos.joinToString(", ", transform = ::descreverComando).ifEmpty { "no commands" }
         TrackingBus.log("$rotulo → $acoes")
         comandos.forEach(::executarComando)
         reagendarTtlAoVivo()
@@ -275,7 +275,7 @@ class TrackingForegroundService : Service() {
 
     private fun aplicarSeJornada(rotulo: String, evento: () -> TrackingEvent) {
         if (!jornadaAtiva) {
-            TrackingBus.log("$rotulo ignorado — jornada não está ativa")
+            TrackingBus.log("$rotulo ignored — shift is not active")
             return
         }
         aplicarEvento(evento(), rotulo)
@@ -290,15 +290,15 @@ class TrackingForegroundService : Service() {
     }
 
     /**
-     * (Re)configura o FusedLocation na taxa do estado. BALANCED poupa GPS
-     * fino; HIGH só no ao_vivo. Sempre remove antes — reconfigurar sem remover
-     * deixaria dois callbacks de taxas diferentes rodando (bateria!).
+     * (Re)configures FusedLocation at the state's rate. BALANCED saves fine
+     * GPS; HIGH only in live mode. Always remove first — reconfiguring without
+     * removing would leave two callbacks at different rates running (battery!).
      */
-    @SuppressLint("MissingPermission") // guard explícito: permissão pode ser revogada em voo
+    @SuppressLint("MissingPermission") // explicit guard: permission may be revoked in flight
     private fun ligarGps(config: TrackingConfig) {
         fusedClient.removeLocationUpdates(locationCallback)
         if (!temPermissaoLocalizacao()) {
-            TrackingBus.log("SEM permissão de localização — GPS não ligado (revogada em voo?)")
+            TrackingBus.log("NO location permission — GPS not enabled (revoked in flight?)")
             return
         }
         val prioridade = if (config.accuracy == GpsAccuracy.HIGH) {
@@ -308,7 +308,7 @@ class TrackingForegroundService : Service() {
         }
         val intervaloMs = config.timeIntervalS * 1000
         val request = LocationRequest.Builder(prioridade, intervaloMs)
-            // nunca mais rápido que a taxa do estado (o default seria intervalo/6)
+            // never faster than the state's rate (default would be interval/6)
             .setMinUpdateIntervalMillis(intervaloMs)
             .build()
         fusedClient.requestLocationUpdates(request, locationCallback, Looper.getMainLooper())
@@ -320,47 +320,47 @@ class TrackingForegroundService : Service() {
             ContextCompat.checkSelfPermission(this, android.Manifest.permission.ACCESS_COARSE_LOCATION) ==
             PackageManager.PERMISSION_GRANTED
 
-    /** Agenda/desagenda o disparo de AoVivoExpirou conforme policy.aoVivoAteMs. */
+    /** Schedules/unschedules AoVivoExpirou according to policy.aoVivoAteMs. */
     private fun reagendarTtlAoVivo() {
         handler.removeCallbacks(ttlRunnable)
         val restanteMs = policy.aoVivoAteMs - System.currentTimeMillis()
         if (restanteMs > 0) handler.postDelayed(ttlRunnable, restanteMs)
     }
 
-    // ---- geofencing (chegada na parada sem polling) ----
+    // ---- geofencing (stop arrival without polling) ----
 
     @SuppressLint("MissingPermission")
     private fun armarGeofences() {
         if (!temPermissaoLocalizacao()) {
-            TrackingBus.log("geofences NÃO armados — sem permissão de localização")
+            TrackingBus.log("geofences NOT armed — no location permission")
             return
         }
-        // TODO(fase 2): paradas de ApiClient.rotaHoje(entregadorId).paradas
-        // (pedidos com lat/lon). Enquanto não há login/rota, mock em Cravinhos.
+        // TODO(phase 2): stops from ApiClient.rotaHoje(entregadorId).paradas
+        // (orders with lat/lon). Until login/route exist, mock in Cravinhos.
         val cercas = PARADAS_MOCK.mapIndexed { i, (lat, lon) ->
             Geofence.Builder()
                 .setRequestId("parada-${i + 1}")
                 .setCircularRegion(lat, lon, RAIO_GEOFENCE_M)
-                .setExpirationDuration(Geofence.NEVER_EXPIRE) // jornada curta; removidas no fim
+                .setExpirationDuration(Geofence.NEVER_EXPIRE) // short shift; removed at end
                 .setTransitionTypes(
                     Geofence.GEOFENCE_TRANSITION_ENTER or
                         Geofence.GEOFENCE_TRANSITION_EXIT or
                         Geofence.GEOFENCE_TRANSITION_DWELL,
                 )
-                .setLoiteringDelay(LOITERING_MS) // dwell confirma parada de verdade
+                .setLoiteringDelay(LOITERING_MS) // dwell confirms actual stop
                 .build()
         }
         val request = GeofencingRequest.Builder()
-            // 0 = sem trigger inicial: armar dentro de uma parada não dispara "chegou" falso
+            // 0 = no initial trigger: arming inside a stop won't fire a false "arrived"
             .setInitialTrigger(0)
             .addGeofences(cercas)
             .build()
         geofencingClient.addGeofences(request, geofencePendingIntent)
-            .addOnSuccessListener { TrackingBus.log("geofences armados: ${cercas.size} paradas (${RAIO_GEOFENCE_M}m)") }
-            .addOnFailureListener { e -> TrackingBus.log("geofences FALHARAM: ${e.message}") }
+            .addOnSuccessListener { TrackingBus.log("geofences armed: ${cercas.size} stops (${RAIO_GEOFENCE_M}m)") }
+            .addOnFailureListener { e -> TrackingBus.log("geofences FAILED: ${e.message}") }
     }
 
-    // ---- activity recognition (acelerômetro ~grátis decide se o GPS liga) ----
+    // ---- activity recognition (nearly free accelerometer decides whether GPS turns on) ----
 
     @SuppressLint("MissingPermission")
     private fun iniciarActivityRecognition() {
@@ -368,16 +368,16 @@ class TrackingForegroundService : Service() {
             ContextCompat.checkSelfPermission(this, android.Manifest.permission.ACTIVITY_RECOGNITION) !=
             PackageManager.PERMISSION_GRANTED
         ) {
-            TrackingBus.log("activity recognition SEM permissão — movimento não detecta (GPS só via debug/geofence)")
+            TrackingBus.log("activity recognition NO permission — motion not detected (GPS via debug/geofence only)")
             return
         }
         val client = ActivityRecognition.getClient(this)
         activityClient = client
         client.requestActivityUpdates(INTERVALO_ATIVIDADE_MS, activityPendingIntent)
-            .addOnFailureListener { e -> TrackingBus.log("activity recognition FALHOU: ${e.message}") }
+            .addOnFailureListener { e -> TrackingBus.log("activity recognition FAILED: ${e.message}") }
     }
 
-    // ---- upload em batch (nunca request por ponto — §5 regra 4) ----
+    // ---- batch upload (never one request per point — §5 rule 4) ----
 
     private fun iniciarLoopUpload() {
         if (jobLoopUpload?.isActive == true) return
@@ -394,45 +394,46 @@ class TrackingForegroundService : Service() {
     }
 
     /**
-     * Upload da fila com semântica peek+ack: [TrackingStore.espiar] pega o
-     * lote, só [TrackingStore.confirmar] (após 200 OK) remove. Falha/timeout =
-     * pontos ficam na fila e a próxima janela tenta de novo (backoff simples).
+     * Queue upload with peek+ack semantics: [TrackingStore.espiar] grabs the
+     * batch, only [TrackingStore.confirmar] (after 200 OK) removes it.
+     * Failure/timeout = points stay in queue and the next window retries
+     * (simple backoff).
      */
     private suspend fun uploadFila(motivo: String) = mutexUpload.withLock {
         val lote = store.espiar(TAMANHO_LOTE)
         if (lote.isEmpty()) return@withLock
 
-        // TODO(login): entregadorId real (autenticação) e rotaId da rota do dia
+        // TODO(login): real entregadorId (auth) and today's route rotaId
         val ok = try {
             withTimeoutOrNull(TIMEOUT_UPLOAD_MS) {
                 api.uploadTelemetria(ENTREGADOR_ID_MOCK, rotaId = null, pontos = lote)
             } ?: run {
-                TrackingBus.log("upload[$motivo] timeout — fila preservada")
+                TrackingBus.log("upload[$motivo] timeout — queue preserved")
                 false
             }
         } catch (e: Exception) {
-            TrackingBus.log("upload[$motivo] erro ${e.javaClass.simpleName} — fila preservada")
+            TrackingBus.log("upload[$motivo] error ${e.javaClass.simpleName} — queue preserved")
             false
         }
 
         if (ok) {
             store.confirmar(lote.size)
-            TrackingBus.log("upload[$motivo]: ${lote.size} ponto(s) enviados")
+            TrackingBus.log("upload[$motivo]: ${lote.size} point(s) sent")
         } else {
-            TrackingBus.log("upload[$motivo] FALHOU — ${lote.size} ponto(s) seguem na fila")
+            TrackingBus.log("upload[$motivo] FAILED — ${lote.size} point(s) remain in queue")
         }
         publicarEstado()
     }
 
-    // ---- notificação e estado público ----
+    // ---- notification and public state ----
 
     private fun criarCanalNotificacao() {
         val canal = NotificationChannel(
             CANAL_TRACKING,
-            "Rastreio de jornada",
-            NotificationManager.IMPORTANCE_LOW, // LOW = sem som; rastreio não interrompe
+            "Shift tracking",
+            NotificationManager.IMPORTANCE_LOW, // LOW = silent; tracking does not interrupt
         ).apply {
-            description = "Indica que a jornada está em andamento e a localização está sendo coletada."
+            description = "Indicates that the shift is in progress and location is being collected."
             setSound(null, null)
         }
         val nm = getSystemService(NotificationManager::class.java)
@@ -449,9 +450,9 @@ class TrackingForegroundService : Service() {
 
     private fun notificacaoAtiva(): Notification {
         return NotificationCompat.Builder(this, CANAL_TRACKING)
-            .setSmallIcon(android.R.drawable.ic_menu_mylocation) // ícone de sistema (ainda não há mipmaps)
-            .setContentTitle("Jornada em andamento")
-            .setContentText("Rastreio ativo · ${policy.estado.name}")
+            .setSmallIcon(android.R.drawable.ic_menu_mylocation) // system icon (no mipmaps yet)
+            .setContentTitle("Shift in progress")
+            .setContentText("Active tracking · ${policy.estado.name}")
             .setOngoing(true)
             .setOnlyAlertOnce(true)
             .setSound(null)
@@ -479,7 +480,7 @@ class TrackingForegroundService : Service() {
 
     private fun descreverComando(cmd: TrackingCommand): String = when (cmd) {
         is TrackingCommand.LigarGps -> {
-            val extra = if (cmd.config.uploadImediato) " · upload imediato" else ""
+            val extra = if (cmd.config.uploadImediato) " · immediate upload" else ""
             "LigarGps(${cmd.config.timeIntervalS}s ${cmd.config.accuracy}$extra)"
         }
 
@@ -491,7 +492,7 @@ class TrackingForegroundService : Service() {
         private const val CANAL_TRACKING = "tracking"
         private const val ID_NOTIFICACAO = 4242
 
-        /** Intervalo do batch periódico (§5: 2–5 min; usamos 3 min). */
+        /** Periodic batch interval (§5: 2–5 min; we use 3 min). */
         private const val INTERVALO_UPLOAD_MS = 3 * 60_000L
         private const val TAMANHO_LOTE = 200
         private const val TIMEOUT_UPLOAD_MS = 15_000L
@@ -502,13 +503,13 @@ class TrackingForegroundService : Service() {
         private const val LOITERING_MS = 30_000
         private const val TTL_PADRAO_AO_VIVO = 90_000L
 
-        /** TODO(login): virá da autenticação do entregador. */
+        /** TODO(login): will come from courier authentication. */
         private const val ENTREGADOR_ID_MOCK = "entregador-mock-1"
 
         /**
-         * TODO(fase 2): vir de ApiClient.rotaHoje (pedidos com lat/lon da
-         * roteirização). Mock espalhado pelo centro de Cravinhos/SP
-         * (-21.3414, -47.2831), paradas a algumas centenas de metros.
+         * TODO(phase 2): comes from ApiClient.rotaHoje (orders with routing
+         * lat/lon). Mock spread across downtown Cravinhos/SP
+         * (-21.3414, -47.2831), stops a few hundred meters apart.
          */
         private val PARADAS_MOCK = listOf(
             -21.3403 to -47.2825,
@@ -518,7 +519,7 @@ class TrackingForegroundService : Service() {
             -21.3490 to -47.2905,
         )
 
-        // ---- ações/extras do serviço (MainActivity e receivers usam) ----
+        // ---- service actions/extras (used by MainActivity and receivers) ----
 
         const val ACAO_START_JORNADA = "br.com.entregalocal.motoboy.tracking.START_JORNADA"
         const val ACAO_STOP_JORNADA = "br.com.entregalocal.motoboy.tracking.STOP_JORNADA"

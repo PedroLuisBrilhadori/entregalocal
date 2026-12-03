@@ -17,7 +17,7 @@ import {
 } from 'class-validator';
 
 export class FotoDto {
-  /** PNG/JPG em base64 (máx 8 MB) — não persiste (LGPD) */
+  /** PNG/JPG in base64 (max 8 MB) — not persisted (LGPD) */
   @IsString()
   imagemBase64!: string;
 }
@@ -60,7 +60,7 @@ export class CapturaConfirmarDto {
   @Type(() => RascunhoDto)
   rascunhos!: RascunhoDto[];
 
-  /** planejar a rota na confirmação (modo motorista: 1 clique do lote à rota) */
+  /** plan the route upon confirmation (driver mode: 1 click from batch to route) */
   @IsBoolean()
   @IsOptional()
   planejar?: boolean;

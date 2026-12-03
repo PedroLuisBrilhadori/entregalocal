@@ -12,9 +12,9 @@ import {
 } from './dtos/acompanhar.dto';
 
 /**
- * Idade máxima do último ponto de telemetria para a posição do motoboy
- * aparecer no link público (5 min — o batch normal sobe a cada 2–5 min,
- * docs/concepcao.md §5). Ponto mais velho que isso = `null` na resposta.
+ * Maximum age of the last telemetry point for the driver's position
+ * to appear on the public link (5 min — normal batch uploads every 2–5 min,
+ * docs/concepcao.md §5). Point older than that = `null` in response.
  */
 export const POSICAO_MAX_IDADE_MS = 5 * 60 * 1000;
 
@@ -34,15 +34,15 @@ export class PublicoService {
   ) {}
 
   /**
-   * Estado mínimo do pedido para o link público do cliente final
-   * (concepção §2). Fail-soft: sem posição/ETA a resposta segue normal
-   * com `null` — a página pública mostra o que tiver.
+   * Minimum order state for the end-customer public link
+   * (design §2). Fail-soft: without position/ETA the response proceeds normally
+   * with `null` — the public page shows whatever is available.
    */
   async acompanhar(pedidoId: string): Promise<AcompanharPedidoDto> {
     const pedido = await this.pedidos.findOneBy({ id: pedidoId });
-    if (!pedido) throw new NotFoundException(`pedido ${pedidoId} não encontrado`);
+    if (!pedido) throw new NotFoundException(`order ${pedidoId} not found`);
 
-    // roda em paralelo: cada peça falha mole (null) por conta própria
+    // runs in parallel: each piece fails soft (null) on its own
     const [atualizadoEm, paradaDeHoje, posicaoMotoboy] = await Promise.all([
       this.ultimaAtualizacao(pedidoId, pedido.createdAt),
       this.paradaNaRotaDeHoje(pedidoId),
@@ -60,7 +60,7 @@ export class PublicoService {
     };
   }
 
-  /** `em` do último evento do ciclo de vida; cai no createdAt se não houver. */
+  /** `em` of the last lifecycle event; falls back to createdAt if none. */
   private async ultimaAtualizacao(
     pedidoId: string,
     fallback: Date,
@@ -73,8 +73,8 @@ export class PublicoService {
   }
 
   /**
-   * Parada do pedido na rota de HOJE (a "mochila do dia"). O pedido pode ter
-   * paradas em rotas de dias anteriores — só a de hoje interessa para ETA.
+   * Order stop in TODAY'S route (the "daily backpack"). The order might have
+   * stops in routes from previous days — only today's matters for ETA.
    */
   private async paradaNaRotaDeHoje(pedidoId: string): Promise<RotaParada | null> {
     const hoje = new Date().toISOString().slice(0, 10);
@@ -86,12 +86,12 @@ export class PublicoService {
   }
 
   /**
-   * Posição do motoboy — SOMENTE quando todas as condições valem
-   * (privacidade do entregador, concepção §5 / LGPD):
-   *   1. pedido.status == 'a_caminho' (fora disso o cliente não precisa ver);
-   *   2. entregador com consentimentoLocalizacao == true;
-   *   3. último ponto de telemetria com menos de POSICAO_MAX_IDADE_MS.
-   * Qualquer falha → null (fail-soft, sem vazar estado interno).
+   * Driver position — ONLY when all conditions apply
+   * (driver privacy, design §5 / LGPD):
+   *   1. pedido.status == 'a_caminho' (outside this the customer doesn't need to see);
+   *   2. driver with consentimentoLocalizacao == true;
+   *   3. last telemetry point less than POSICAO_MAX_IDADE_MS old.
+   * Any failure → null (fail-soft, without leaking internal state).
    */
   private async posicaoMotoboy(pedido: Pedido): Promise<PosicaoMotoboyDto | null> {
     if (pedido.status !== 'a_caminho' || !pedido.entregadorId) return null;
@@ -118,7 +118,7 @@ export class PublicoService {
   }
 }
 
-/** "Alzira Pereira Souza" → "Alzira" (mínimo necessário por LGPD). */
+/** "Alzira Pereira Souza" → "Alzira" (minimum required by LGPD). */
 export function primeiroNome(nome: string): string {
   return nome.trim().split(/\s+/)[0] ?? '';
 }

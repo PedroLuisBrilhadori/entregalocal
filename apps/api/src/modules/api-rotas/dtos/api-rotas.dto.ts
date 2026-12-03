@@ -19,7 +19,7 @@ export class LatLonDto {
   lon!: number;
 }
 
-/** POST /api/v1/rota — rota com geometria entre waypoints */
+/** POST /api/v1/rota — route with geometry between waypoints */
 export class RotaDto {
   @IsArray()
   @ArrayMinSize(2)
@@ -29,7 +29,7 @@ export class RotaDto {
   waypoints!: LatLonDto[];
 }
 
-/** POST /api/v1/matriz — matriz N×N de durações (s) */
+/** POST /api/v1/matriz — N×N matrix of durations (s) */
 export class MatrizDto {
   @IsArray()
   @ArrayMinSize(2)
@@ -39,7 +39,7 @@ export class MatrizDto {
   pontos!: LatLonDto[];
 }
 
-/** POST /api/v1/otimizar — a joia: mande os pontos, receba a ordem ótima */
+/** POST /api/v1/otimizar — the jewel: send points, get optimal order */
 export class OtimizarDto {
   @ValidateNested()
   @Type(() => LatLonDto)
@@ -52,12 +52,12 @@ export class OtimizarDto {
   @Type(() => LatLonDto)
   paradas!: LatLonDto[];
 
-  /** 'otima' = Held-Karp exato (≤15 paradas); default 'heuristica' */
+  /** 'otima' = exact Held-Karp (≤15 stops); default 'heuristica' */
   @IsIn(['heuristica', 'otima'])
   @IsOptional()
   estrategia?: 'heuristica' | 'otima';
 
-  /** default true: jornada termina de volta na origem (ciclo) */
+  /** default true: journey ends back at origin (cycle) */
   @IsIn([true, false])
   @IsOptional()
   retornar?: boolean;

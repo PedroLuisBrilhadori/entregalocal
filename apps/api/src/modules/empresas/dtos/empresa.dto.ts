@@ -44,7 +44,7 @@ export class CriarEmpresaDto {
   @MaxLength(60)
   slug!: string;
 
-  /** id explícito apenas p/ seed/demo; normal flow deixa vazio */
+  /** explicit id only for seed/demo; normal flow leaves it empty */
   @IsUUID()
   @IsOptional()
   id?: string;

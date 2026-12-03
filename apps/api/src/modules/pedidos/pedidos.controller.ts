@@ -50,7 +50,7 @@ export class PedidosController {
     @Body() dto: AtualizarStatusPedidoDto,
   ) {
     if (!STATUS_VALIDOS.includes(status as PedidoStatus)) {
-      throw new BadRequestException(`status "${status}" inválido`);
+      throw new BadRequestException(`status "${status}" invalid`);
     }
     return this.service.avancarStatus(id, status as PedidoStatus, dto);
   }

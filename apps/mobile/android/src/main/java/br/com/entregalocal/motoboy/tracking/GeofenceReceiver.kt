@@ -7,22 +7,22 @@ import com.google.android.gms.location.Geofence
 import com.google.android.gms.location.GeofencingEvent
 
 /**
- * Recebe os triggers de geofence das paradas (PendingIntent registrado pelo
- * [TrackingForegroundService]) e encaminha como evento para o serviço via
- * startService com intent explícito — o app está "em foreground" para fins de
- * background-start porque o próprio foreground service está ativo.
+ * Receives stop geofence triggers (PendingIntent registered by
+ * [TrackingForegroundService]) and forwards them as events to the service via
+ * startService with an explicit intent — the app is "in the foreground" for
+ * background-start purposes because the foreground service itself is active.
  *
- * ENTER e DWELL entram como ChegouNaParada (dwell = parada confirmada depois
- * do loitering delay); uma duplicidade ENTER+DWELL é inócua: a policy já em
- * PARADO só re-dispara o EnviarBatch("chegada_geofence"), que esbarra na fila
- * vazia ou no mutex de upload.
+ * ENTER and DWELL both map to ChegouNaParada (dwell = confirmed stop after the
+ * loitering delay); duplicate ENTER+DWELL is harmless: when already in PARADO,
+ * the policy just re-fires EnviarBatch("chegada_geofence"), which hits either an
+ * empty queue or the upload mutex.
  */
 class GeofenceReceiver : BroadcastReceiver() {
 
     override fun onReceive(context: Context, intent: Intent) {
         val evento = GeofencingEvent.fromIntent(intent) ?: return
         if (evento.hasError()) {
-            TrackingBus.log("geofence erro code=${evento.errorCode}")
+            TrackingBus.log("geofence error code=${evento.errorCode}")
             return
         }
         val acao = when (evento.geofenceTransition) {
@@ -33,12 +33,12 @@ class GeofenceReceiver : BroadcastReceiver() {
             Geofence.GEOFENCE_TRANSITION_EXIT -> TrackingForegroundService.ACAO_EVENTO_SAIU
             else -> return
         }
-        // Serviço morto = jornada encerrada (geofences já teriam sido removidos):
-        // descarta em vez de subir um service órfão em background.
+        // Dead service = shift ended (geofences should already be removed):
+        // discard instead of spawning an orphaned service in the background.
         if (!TrackingBus.state.value.jornadaAtiva) return
 
         val ids = evento.triggeringGeofences?.joinToString { it.requestId } ?: "?"
-        TrackingBus.log("geofence[$ids] → ${if (acao == TrackingForegroundService.ACAO_EVENTO_CHEGOU) "chegou" else "saiu"}")
+        TrackingBus.log("geofence[$ids] → ${if (acao == TrackingForegroundService.ACAO_EVENTO_CHEGOU) "arrived" else "exited"}")
 
         context.startService(
             Intent(context, TrackingForegroundService::class.java).setAction(acao),

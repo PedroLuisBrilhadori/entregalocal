@@ -5,14 +5,14 @@ import { EMPRESA_DEMO_ID } from '../api/client';
 import type { ModoEmpresa, PlanoTipo } from '../api/types';
 
 /**
- * Modo da conta (loja × motorista) e plano — dirigem o LAYOUT do dashboard
- * (nav, home) sem mudar as APIs. A empresa entra na queryKey para o cache
- * não vazar entre contas, como nos hooks de queries.ts.
+ * Account mode (store × driver) and plan — drive dashboard LAYOUT (nav, home)
+ * without changing APIs. Company enters queryKey so cache doesn't leak
+ * between accounts, like in queries.ts hooks.
  */
 
-/** GET /empresas/:empresaId/modo-plano. Sem sessão (demonstração) a query
- *  fica desabilitada — `data` indefinido faz o layout assumir 'loja', sem
- *  request falso. LOGADO consulta sempre, inclusive na conta demo. */
+/** GET /empresas/:empresaId/modo-plano. Without session (demo) query is
+ *  disabled — undefined `data` makes layout assume 'store', without fake request.
+ *  LOGGED IN queries always, including in demo account. */
 export function useModoPlano() {
   const sessao = useSessao();
   const empresaId = sessao.empresa?.id ?? EMPRESA_DEMO_ID;
@@ -25,8 +25,8 @@ export function useModoPlano() {
   });
 }
 
-/** POST /empresas/:empresaId/modo — invalida o modo-plano p/ o layout
- *  trocar (nav + home) na hora. */
+/** POST /empresas/:empresaId/modo — invalidates modo-plano so layout changes
+ *  (nav + home) instantly. */
 export function useDefinirModo() {
   const queryClient = useQueryClient();
   return useMutation({
@@ -37,8 +37,8 @@ export function useDefinirModo() {
   });
 }
 
-/** POST /empresas/:empresaId/plano — ativa diário/semanal/mensal (piloto:
- *  só marca vigência) e refresca o card do plano. */
+/** POST /empresas/:empresaId/plano — activates daily/weekly/monthly (pilot:
+ *  only marks validity) and refreshes plan card. */
 export function useAtivarPlano() {
   const queryClient = useQueryClient();
   return useMutation({
@@ -49,9 +49,9 @@ export function useAtivarPlano() {
   });
 }
 
-/** Layout de motorista? (modo 'motorista' na conta — nav enxuta e home
- *  "Meu dia" no lugar do dashboard da loja). Default false: demo, query
- *  carregando ou offline = layout de loja, que é o que sempre existiu. */
+/** Driver layout? ('motorista' mode on account — lean nav and "My day" home
+ *  instead of store dashboard). Default false: demo, loading query or
+ *  offline = store layout, which is what always existed. */
 export function useLayoutMotorista(): boolean {
   return useModoPlano().data?.modo === 'motorista';
 }

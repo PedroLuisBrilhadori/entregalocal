@@ -7,26 +7,26 @@ import com.google.android.gms.location.ActivityRecognitionResult
 import com.google.android.gms.location.DetectedActivity
 
 /**
- * Recebe as atualizações de ActivityRecognition (PendingIntent registrado pelo
- * [TrackingForegroundService], leitura a cada 30 s) e traduz o
- * [DetectedActivity] em MovimentoDetectado(true/false) para a policy — é o
- * "activity recognition primeiro" do §5: acelerômetro ~grátis decide se o GPS
- * liga.
+ * Receives ActivityRecognition updates (PendingIntent registered by
+ * [TrackingForegroundService], sampled every 30 s) and translates
+ * [DetectedActivity] into MovimentoDetectado(true/false) for the policy — this
+ * is "activity recognition first" from §5: the nearly-free accelerometer decides
+ * whether GPS turns on.
  *
- * Regra de tradução (motoboy): veículo/bicicleta/a pé = movendo; STILL/UNKNOWN
- * só viram "parou" quando PROLONGADO — confiança alta em duas leituras
- * seguidas (~60 s), para não matar o GPS num solavante do sinal. O
- * "MOVING" do briefing não existe como constante de DetectedActivity; o caso
- * está coberto por IN_VEHICLE/ON_BICYCLE/ON_FOOT(+RUNNING/WALKING).
+ * Translation rule (courier): vehicle/bicycle/on-foot = moving; STILL/UNKNOWN
+ * only become "stopped" when PROLONGED — high confidence across two
+ * consecutive readings (~60 s), so GPS isn't killed at a traffic light. The
+ * briefing's "MOVING" does not exist as a DetectedActivity constant; that case
+ * is covered by IN_VEHICLE/ON_BICYCLE/ON_FOOT(+RUNNING/WALKING).
  */
 class ActivityReceiver : BroadcastReceiver() {
 
     override fun onReceive(context: Context, intent: Intent) {
         val resultado = ActivityRecognitionResult.extractResult(intent) ?: return
         val atividade = resultado.mostProbableActivity ?: return
-        val movendo = traduzir(atividade) ?: return // null = inconclusivo (TILTING etc.)
+        val movendo = traduzir(atividade) ?: return // null = inconclusive (TILTING etc.)
 
-        if (!TrackingBus.state.value.jornadaAtiva) return // serviço morto = jornada acabou
+        if (!TrackingBus.state.value.jornadaAtiva) return // dead service = shift ended
 
         context.startService(
             Intent(context, TrackingForegroundService::class.java)
@@ -45,7 +45,7 @@ class ActivityReceiver : BroadcastReceiver() {
             -> true
 
             DetectedActivity.STILL, DetectedActivity.UNKNOWN ->
-                // "prolongado": confiança >= 75 por duas leituras consecutivas
+                // "prolonged": confidence >= 75 for two consecutive readings
                 if (a.confidence >= CONFIANCA_PARADO && ++paradasSeguidas >= 2) {
                     paradasSeguidas = 0
                     false
@@ -53,7 +53,7 @@ class ActivityReceiver : BroadcastReceiver() {
                     null
                 }
 
-            else -> null // TILTING / tipos desconhecidos: mantém o estado atual
+            else -> null // TILTING / unknown types: keep current state
         }.also { if (it == true) paradasSeguidas = 0 }
     }
 
@@ -62,7 +62,7 @@ class ActivityReceiver : BroadcastReceiver() {
 
         private const val CONFIANCA_PARADO = 75
 
-        /** Receivers são recriados a cada entrega — o contador precisa viver no processo. */
+        /** Receivers are recreated on every delivery — the counter must live in the process. */
         private var paradasSeguidas = 0
     }
 }

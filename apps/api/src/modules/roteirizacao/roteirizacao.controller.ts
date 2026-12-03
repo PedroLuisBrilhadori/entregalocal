@@ -18,7 +18,7 @@ import { PlanejarLoteDto } from './dtos/planejar-lote.dto';
 export class RoteirizacaoController {
   constructor(private readonly service: RoteirizacaoService) {}
 
-  /** monta a rota do dia (sequência otimizada + ETAs) */
+  /** builds today's route (optimized sequence + ETAs) */
   @Post('planejar')
   @HttpCode(201)
   planejar(@Body() dto: PlanejarRotaDto) {
@@ -31,7 +31,7 @@ export class RoteirizacaoController {
     });
   }
 
-  /** lote multi-entregador: N pedidos → K entregadores (sweep + 2-opt) */
+  /** multi-driver batch: N orders → K drivers (sweep + 2-opt) */
   @Post('planejar-lote')
   @HttpCode(201)
   planejarLote(@Body() dto: PlanejarLoteDto) {
@@ -44,7 +44,7 @@ export class RoteirizacaoController {
     });
   }
 
-  /** exclui a rota — pedidos das paradas voltam p/ 'criado' (reposição) */
+  /** deletes route — stop orders return to 'created' (replacement) */
   @Delete(':id')
   @UseGuards(PosseEmpresaGuard)
   excluir(

@@ -10,13 +10,13 @@ import { OfflineNotice } from '../components/OfflineNotice';
 import { PedidoStatusBadge, RotaStatusBadge, VeiculoBadge } from '../components/StatusBadge';
 import { IconAlert, IconCheck, IconClose, IconRotas, IconTrash } from '../components/icons';
 
-/** Centro de Cravinhos/SP. MapLibre usa [lon, lat]; a spec cita [-21.342, -47.731] (lat, lon). */
+/** Center of Cravinhos/SP. MapLibre uses [lon, lat]; the spec cites [-21.342, -47.731] (lat, lon). */
 const CRAVINHOS: [number, number] = [-47.731, -21.342];
 
-/** OSRM local (infra/docker-compose.yml :5001) — geometria do traçado no mapa. */
+/** Local OSRM (infra/docker-compose.yml :5001) — route path geometry on the map. */
 const OSRM_URL = import.meta.env.VITE_OSRM_URL ?? 'http://localhost:5001';
 
-/** 'YYYY-MM-DD' (local) → 'dd/mm/aaaa' — exibição do filtro de dia. */
+/** 'YYYY-MM-DD' (local) → 'dd/mm/yyyy' — day filter display. */
 function formatarDataISO(iso: string): string {
   const [ano, mes, dia] = iso.split('-');
   return dia && mes && ano ? `${dia}/${mes}/${ano}` : iso;
@@ -28,8 +28,8 @@ function escapeHtml(s: string): string {
   );
 }
 
-/** Geometria real da rota no OSRM (profile driving), origem + paradas na ordem.
- *  Retorna null em erro/timeout (2s) — o chamador cai no fallback de linha reta. */
+/** Real route geometry from OSRM (driving profile), origin + stops in order.
+ *  Returns null on error/timeout (2s) — caller falls back to straight line. */
 async function buscarGeometriaOsrm(pontos: [number, number][]): Promise<[number, number][] | null> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 2000);
@@ -45,7 +45,7 @@ async function buscarGeometriaOsrm(pontos: [number, number][]): Promise<[number,
     };
     return body.routes?.[0]?.geometry?.coordinates ?? null;
   } catch {
-    return null; // OSRM offline/timeout — fallback linha reta
+    return null; // OSRM offline/timeout — straight-line fallback
   } finally {
     clearTimeout(timer);
   }
@@ -56,16 +56,16 @@ function MapaRota({ rota }: { rota: RotaApi }) {
   const mapRef = useRef<MapLibreMap | null>(null);
   const markersRef = useRef<Marker[]>([]);
   const [carregado, setCarregado] = useState(false);
-  /** true = traçado de fallback (linha reta), false = geometria real do OSRM */
+  /** true = fallback path (straight line), false = real OSRM geometry */
   const [aproximada, setAproximada] = useState(true);
 
-  // criação única do mapa base
+  // single base map creation
   useEffect(() => {
     const container = containerRef.current;
     if (!container) return;
     const map = new MapLibreMap({
       container,
-      style: 'https://tiles.openfreemap.org/styles/liberty', // tiles OpenFreeMap, sem API key
+      style: 'https://tiles.openfreemap.org/styles/liberty', // OpenFreeMap tiles, no API key
       center: CRAVINHOS,
       zoom: 14,
     });
@@ -78,7 +78,7 @@ function MapaRota({ rota }: { rota: RotaApi }) {
     };
   }, []);
 
-  // desenho/limpeza por rota selecionada
+  // draw/cleanup per selected route
   useEffect(() => {
     const map = mapRef.current;
     if (!map || !carregado) return;
@@ -88,7 +88,7 @@ function MapaRota({ rota }: { rota: RotaApi }) {
       ...rota.paradas.map((p) => [p.lon, p.lat] as [number, number]),
     ];
 
-    // limpa o desenho da rota anterior
+    // clear previous route drawing
     for (const marker of markersRef.current) marker.remove();
     markersRef.current = [];
     if (map.getLayer('rota-line')) map.removeLayer('rota-line');
@@ -114,7 +114,7 @@ function MapaRota({ rota }: { rota: RotaApi }) {
       });
     };
 
-    // fallback imediato (linha reta) enquanto a geometria real não chega
+    // immediate fallback (straight line) while real geometry loads
     desenharLinha(pontos, true);
     setAproximada(true);
 
@@ -129,17 +129,17 @@ function MapaRota({ rota }: { rota: RotaApi }) {
       });
     }
 
-    // origem (comércio)
+    // origin (store)
     const origemEl = document.createElement('div');
     origemEl.className =
       'flex h-7 w-7 items-center justify-center rounded-lg bg-slate-900 text-xs font-bold text-white shadow ring-2 ring-white';
     origemEl.textContent = 'P';
-    origemEl.title = 'Origem — empresa demo';
+    origemEl.title = 'Origin — demo company';
     markersRef.current.push(
       new Marker({ element: origemEl }).setLngLat(pontos[0]).addTo(map),
     );
 
-    // paradas numeradas (popup com ETA)
+    // numbered stops (popup with ETA)
     for (const parada of rota.paradas) {
       const el = document.createElement('div');
       el.className =
@@ -150,14 +150,14 @@ function MapaRota({ rota }: { rota: RotaApi }) {
           .setLngLat([parada.lon, parada.lat])
           .setPopup(
             new Popup({ offset: 12, closeButton: false }).setHTML(
-              `<strong>Parada ${parada.ordem}</strong> · ETA ${parada.etaMin} min<br/>${escapeHtml(parada.clienteNome)}<br/>${escapeHtml(parada.enderecoTexto)}`,
+              `<strong>Stop ${parada.ordem}</strong> · ETA ${parada.etaMin} min<br/>${escapeHtml(parada.clienteNome)}<br/>${escapeHtml(parada.enderecoTexto)}`,
             ),
           )
           .addTo(map),
       );
     }
 
-    // enquadra origem + paradas
+    // fit bounds to origin + stops
     const bounds = new LngLatBounds();
     for (const p of pontos) bounds.extend(p);
     map.fitBounds(bounds, { padding: 48, maxZoom: 16 });
@@ -173,11 +173,11 @@ function MapaRota({ rota }: { rota: RotaApi }) {
         ref={containerRef}
         className="h-full w-full"
         role="application"
-        aria-label="Mapa da rota em Cravinhos"
+        aria-label="Route map in Cravinhos"
       />
       {aproximada && rota.paradas.length > 0 && (
         <span className="absolute left-3 top-3 rounded-full bg-white/90 px-2.5 py-1 text-xs font-medium text-slate-500 shadow-sm ring-1 ring-slate-200 backdrop-blur">
-          traçado aproximado (linha reta)
+          approximate path (straight line)
         </span>
       )}
     </div>
@@ -197,9 +197,9 @@ function CardRota({
 }) {
   const concluidas = rota.paradas.filter((p) => p.status === 'entregue').length;
 
-  /** confirm() nativo — o botão discreto só aparece no card selecionado. */
+  /** native confirm() — the discrete button only appears on the selected card. */
   function aoPedirExclusao() {
-    if (window.confirm("Excluir esta rota? Os pedidos voltam para 'criado'.")) {
+    if (window.confirm("Delete this route? Orders will return to 'created'.")) {
       onExcluir();
     }
   }
@@ -217,16 +217,16 @@ function CardRota({
             <RotaStatusBadge status={rota.status} />
           </div>
           <p className="mt-0.5 text-xs text-slate-500">
-            {rota.paradas.length} parada{rota.paradas.length === 1 ? '' : 's'} · ~{rota.duracaoEstimadaMin} min
-            {rota.status !== 'planejada' && ` · ${concluidas} entregue${concluidas === 1 ? '' : 's'}`}
+            {rota.paradas.length} stop{rota.paradas.length === 1 ? '' : 's'} · ~{rota.duracaoEstimadaMin} min
+            {rota.status !== 'planejada' && ` · ${concluidas} delivered`}
           </p>
         </button>
         {selecionada && (
           <button
             type="button"
             onClick={aoPedirExclusao}
-            title="Excluir rota"
-            aria-label={`Excluir rota de ${rota.entregadorNome}`}
+            title="Delete route"
+            aria-label={`Delete route for ${rota.entregadorNome}`}
             className="mr-3 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-slate-300 transition-colors hover:bg-rose-50 hover:text-rose-600"
           >
             <IconTrash className="h-4 w-4" />
@@ -241,7 +241,7 @@ function CardRota({
               P
             </span>
             <div className="min-w-0">
-              <p className="text-sm font-medium text-slate-800">Origem — empresa demo</p>
+              <p className="text-sm font-medium text-slate-800">Origin — demo company</p>
               <p className="text-xs text-slate-500">
                 {ORIGEM_DEMO.lat.toFixed(4)}, {ORIGEM_DEMO.lon.toFixed(4)}
               </p>
@@ -295,7 +295,7 @@ function PlanejarRotaModal({
   const [entregadorIds, setEntregadorIds] = useState<ReadonlySet<string>>(new Set());
   const mutation = usePlanejarRotas();
 
-  // só entra no planejamento: status 'criado' E coordenada preenchida
+  // only enters planning: status 'criado' AND coordinate filled
   const criados = pedidos.filter((p) => p.status === 'criado');
   const semCoordenada = criados.filter((p) => p.lat == null || p.lon == null);
   const planejaveis = criados.filter((p) => p.lat != null && p.lon != null);
@@ -330,28 +330,28 @@ function PlanejarRotaModal({
     'max-h-52 divide-y divide-slate-100 overflow-y-auto rounded-lg ring-1 ring-slate-200';
 
   return (
-    <Modal open={open} title="Planejar rota" onClose={onClose}>
+    <Modal open={open} title="Plan route" onClose={onClose}>
       <form onSubmit={onSubmit} className="space-y-4">
         <div className="max-h-[60vh] space-y-4 overflow-y-auto pr-1">
           <div>
             <label className={secaoTitulo}>
-              Pedidos{' '}
+              Orders{' '}
               <span className="font-normal text-slate-400">
-                · {pedidoIds.size} de {planejaveis.length} selecionado(s)
+                · {pedidoIds.size} of {planejaveis.length} selected
               </span>
             </label>
             {semCoordenada.length > 0 && (
               <p className="mb-2 flex items-start gap-2 rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-800 ring-1 ring-inset ring-amber-500/30">
                 <IconAlert className="mt-0.5 h-3.5 w-3.5 shrink-0" />
                 <span>
-                  {semCoordenada.length} pedido(s) criado(s) <strong>sem coordenada</strong> ficam de
-                  fora: {semCoordenada.map((p) => p.clienteNome).join(', ')}.
+                  {semCoordenada.length} created order(s) <strong>without coordinates</strong> are left out:{' '}
+                  {semCoordenada.map((p) => p.clienteNome).join(', ')}.
                 </span>
               </p>
             )}
             {planejaveis.length === 0 ? (
               <p className="rounded-lg bg-slate-50 px-3 py-4 text-center text-sm text-slate-400 ring-1 ring-slate-200">
-                Nenhum pedido criado com coordenada — confirme o endereço no mapa ao cadastrar.
+                No orders created with coordinates — confirm the address on the map when registering.
               </p>
             ) : (
               <ul className={lista}>
@@ -381,14 +381,14 @@ function PlanejarRotaModal({
 
           <div>
             <label className={secaoTitulo}>
-              Entregadores disponíveis{' '}
+              Available couriers{' '}
               <span className="font-normal text-slate-400">
-                · {entregadorIds.size} selecionado(s)
+                · {entregadorIds.size} selected
               </span>
             </label>
             {disponiveis.length === 0 ? (
               <p className="rounded-lg bg-slate-50 px-3 py-4 text-center text-sm text-slate-400 ring-1 ring-slate-200">
-                Nenhum entregador disponível no momento.
+                No available couriers at the moment.
               </p>
             ) : (
               <ul className={lista}>
@@ -412,8 +412,8 @@ function PlanejarRotaModal({
             )}
             <p className="mt-1.5 text-xs text-slate-400">
               {entregadorIds.size <= 1
-                ? '1 entregador = rota única (POST /rotas/planejar).'
-                : '2+ entregadores = distribuição em lote (POST /rotas/planejar-lote).'}
+                ? '1 courier = single route (POST /rotas/planejar).'
+                : '2+ couriers = batch distribution (POST /rotas/planejar-lote).'}
             </p>
           </div>
         </div>
@@ -422,7 +422,7 @@ function PlanejarRotaModal({
           <p className="rounded-lg bg-rose-50 px-3 py-2 text-sm text-rose-700 ring-1 ring-inset ring-rose-500/30">
             {mutation.error instanceof Error
               ? mutation.error.message
-              : 'Não foi possível planejar a rota.'}
+              : 'Could not plan route.'}
           </p>
         )}
 
@@ -432,14 +432,14 @@ function PlanejarRotaModal({
             onClick={onClose}
             className="rounded-lg px-4 py-2 text-sm font-medium text-slate-600 hover:bg-slate-100"
           >
-            Cancelar
+            Cancel
           </button>
           <button
             type="submit"
             disabled={!valido || mutation.isPending}
             className="rounded-lg bg-teal-600 px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-teal-700 disabled:cursor-not-allowed disabled:bg-slate-300"
           >
-            {mutation.isPending ? 'Planejando…' : 'Planejar rota'}
+            {mutation.isPending ? 'Planning…' : 'Plan route'}
           </button>
         </div>
       </form>
@@ -460,24 +460,24 @@ export function RotasPage() {
   function onPlanejado(resultado: PlanejarLoteResultado) {
     const duracaoTotal = resultado.rotas.reduce((acc, r) => acc + r.duracaoMin, 0);
     const partes = [
-      `${resultado.rotas.length} rota${resultado.rotas.length === 1 ? '' : 's'} planejada${resultado.rotas.length === 1 ? '' : 's'}`,
-      `duração total estimada de ${duracaoTotal} min`,
+      `${resultado.rotas.length} route${resultado.rotas.length === 1 ? '' : 's'} planned`,
+      `total estimated duration of ${duracaoTotal} min`,
     ];
     if (resultado.ignorados.length > 0) {
-      partes.push(`${resultado.ignorados.length} pedido(s) ignorado(s)`);
+      partes.push(`${resultado.ignorados.length} ignored order(s)`);
     }
     setSucesso(partes.join(' · '));
     setModalAberto(false);
-    setRotaSelecionadaId(null); // re-seleciona a primeira rota (fresca) da lista
+    setRotaSelecionadaId(null); // re-select first (fresh) route in list
   }
 
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="text-xl font-semibold tracking-tight text-slate-900">Rotas</h1>
+          <h1 className="text-xl font-semibold tracking-tight text-slate-900">Routes</h1>
           <p className="text-sm text-slate-500">
-            Planeje e acompanhe as rotas do dia — paradas na ordem otimizada.
+            Plan and track daily routes — stops in optimized order.
           </p>
         </div>
         <button
@@ -486,7 +486,7 @@ export function RotasPage() {
           className="inline-flex items-center gap-2 rounded-lg bg-teal-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-teal-700"
         >
           <IconRotas className="h-4 w-4" />
-          Planejar rota
+          Plan route
         </button>
       </div>
 
@@ -497,17 +497,17 @@ export function RotasPage() {
           <span className="flex items-start gap-2.5">
             <IconAlert className="mt-0.5 h-4 w-4 shrink-0" />
             <span>
-              <strong className="font-semibold">Erro ao excluir rota</strong> —{' '}
+              <strong className="font-semibold">Error deleting route</strong> —{' '}
               {excluirRota.error instanceof Error
                 ? excluirRota.error.message
-                : 'tente novamente.'}
+                : 'try again.'}
             </span>
           </span>
           <button
             type="button"
             onClick={() => excluirRota.reset()}
             className="rounded-md p-1 text-rose-600 hover:bg-rose-100"
-            aria-label="Fechar aviso"
+            aria-label="Close warning"
           >
             <IconClose className="h-4 w-4" />
           </button>
@@ -519,14 +519,14 @@ export function RotasPage() {
           <span className="flex items-start gap-2.5">
             <IconCheck className="mt-0.5 h-4 w-4 shrink-0" />
             <span>
-              <strong className="font-semibold">Rotas planejadas</strong> — {sucesso}
+              <strong className="font-semibold">Routes planned</strong> — {sucesso}
             </span>
           </span>
           <button
             type="button"
             onClick={() => setSucesso(null)}
             className="rounded-md p-1 text-emerald-600 hover:bg-emerald-100"
-            aria-label="Fechar aviso"
+            aria-label="Close warning"
           >
             <IconClose className="h-4 w-4" />
           </button>
@@ -534,11 +534,11 @@ export function RotasPage() {
       )}
 
       <div className="grid items-start gap-4 lg:grid-cols-[360px_1fr]">
-        {/* painel esquerdo: dia + rotas */}
+        {/* left panel: day + routes */}
         <aside className="space-y-3">
           <div className="rounded-xl bg-white px-4 py-3 shadow-sm ring-1 ring-slate-200">
             <label htmlFor="rota-data" className="text-xs font-medium text-slate-500">
-              Dia
+              Date
             </label>
             <input
               id="rota-data"
@@ -561,12 +561,12 @@ export function RotasPage() {
 
           {rotas.length === 0 && (
             <div className="rounded-xl bg-white px-4 py-6 text-center text-sm text-slate-400 shadow-sm ring-1 ring-slate-200">
-              Nenhuma rota para {formatarDataISO(data)}.
+              No routes for {formatarDataISO(data)}.
             </div>
           )}
         </aside>
 
-        {/* mapa da rota selecionada */}
+        {/* selected route map */}
         {rotaSelecionada ? (
           <div className="overflow-hidden rounded-xl shadow-sm ring-1 ring-slate-200">
             <MapaRota rota={rotaSelecionada} />
@@ -575,14 +575,14 @@ export function RotasPage() {
           <div className="flex h-96 flex-col items-center justify-center gap-3 rounded-xl bg-white px-4 text-center shadow-sm ring-1 ring-slate-200 lg:h-[560px]">
             <IconRotas className="h-8 w-8 text-slate-300" />
             <p className="text-sm text-slate-500">
-              Nenhuma rota para {formatarDataISO(data)} — planeje a primeira.
+              No routes for {formatarDataISO(data)} — plan the first one.
             </p>
             <button
               type="button"
               onClick={() => setModalAberto(true)}
               className="rounded-lg bg-teal-600 px-4 py-2 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-teal-700"
             >
-              Planejar rota
+              Plan route
             </button>
           </div>
         )}

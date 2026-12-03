@@ -42,7 +42,7 @@ export class EntregadoresController {
     return toEntregadorDto(await this.service.buscar(id));
   }
 
-  /** rota de hoje — consumido pelo app do motoboy */
+  /** today's route — consumed by the motoboy app */
   @Get('entregadores/:id/rota-hoje')
   rotaHoje(@Param('id', ParseUUIDPipe) id: string) {
     return this.service.rotaHoje(id);

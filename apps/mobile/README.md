@@ -1,75 +1,76 @@
 # entregalocal · mobile (KMP)
 
-App do motoboy — entregas locais em Cravinhos/SP. Kotlin Multiplatform com
-**UI nativa dupla**: lib compartilhada em Kotlin (domain + tracking policy +
-API client) e UI nativa por SO (Compose no Android, SwiftUI no iOS).
-Decisão completa: [`../../docs/decisao-mobile-kmp.md`](../../docs/decisao-mobile-kmp.md).
+Courier mobile app — local deliveries in Cravinhos/SP. Kotlin Multiplatform with
+**dual native UI**: shared Kotlin library (domain + tracking policy + API client)
+and per-OS native UI (Compose on Android, SwiftUI on iOS).
+Complete design decision: [`../../docs/decisao-mobile-kmp.md`](../../docs/decisao-mobile-kmp.md).
 
-## Estrutura
+## Structure
 
 ```
 apps/mobile/
 ├── shared/    # KMP (br.com.entregalocal.shared): TrackingPolicy ⭐, DTOs 1:1
-│              # com a API NestJS, ApiClient (Ktor). Puro e testável no host.
-│              # Plugin cocoapods: gera shared.podspec + framework estático p/ iOS.
-├── android/   # app Kotlin + Compose (br.com.entregalocal.motoboy) — rastreio REAL
-└── ios/       # app Swift/SwiftUI + adapters CoreLocation/CMMotion (ios/README.md)
+│              # with NestJS API, ApiClient (Ktor). Pure and testable on host.
+│              # cocoapods plugin: generates shared.podspec + static framework for iOS.
+├── android/   # Kotlin + Compose app (br.com.entregalocal.motoboy) — REAL tracking
+└── ios/       # Swift/SwiftUI app + CoreLocation/CMMotion adapters (ios/README.md)
 ```
 
-A raiz Gradle é **este diretório** (`apps/mobile/`): `settings.gradle.kts`
-inclui `:shared` e `:android`; o version catalog está em
+The Gradle root is **this directory** (`apps/mobile/`): `settings.gradle.kts`
+includes `:shared` and `:android`; the version catalog is located at
 `gradle/libs.versions.toml`.
 
-## Testes da policy (rápidos, no host)
+## Policy tests (fast, on host)
 
 ```bash
 cd apps/mobile
 ./gradlew :shared:jvmTest
 ```
 
-A `TrackingPolicy` é pura (sem plataforma, sem relógio, sem IO) — os testes
-em `shared/src/commonTest/` cobrem a máquina de estados uma única vez para
-os dois SOs.
+`TrackingPolicy` is pure (no platform, no clock, no IO) — the tests
+in `shared/src/commonTest/` cover the state machine once for
+both operating systems.
 
-## Abrindo o Android
+## Opening Android
 
-Android Studio → **Open** → selecionar `apps/mobile/` (a raiz Gradle, não o
-repo inteiro). Rodar o configuration `android` (module `:android`,
-`MainActivity`). Requer compileSdk 35 (minSdk 26). Build por linha:
+Android Studio → **Open** → select `apps/mobile/` (the Gradle root, not the
+entire repo). Run the `android` configuration (module `:android`,
+`MainActivity`). Requires compileSdk 35 (minSdk 26). Command-line build:
 
 ```bash
 ./gradlew :android:assembleDebug
 ```
 
-> Nota: `sdk.dir` está fixo no `gradle.properties` (dev-workstation). Em outra
-> máquina, apontar para o SDK local ou usar `local.properties`.
+> Note: To configure the Android SDK path, set the `ANDROID_HOME` environment
+> variable or create a `local.properties` file with `sdk.dir=/path/to/sdk` (ignored by git).
 
-## Rastreio econômico (requisito de nível 0)
+## Battery-efficient tracking (level 0 requirement)
 
-O coração do app é a `TrackingPolicy` (`shared/`): eventos da plataforma →
-comandos de GPS/upload, com o objetivo de eliminar GPS ligado + radio + wake
-locks (docs/concepcao.md §5).
+The heart of the app is `TrackingPolicy` (`shared/`): platform events →
+GPS/upload commands, aiming to eliminate constant GPS + radio + wake
+locks (`docs/concepcao.md` §5).
 
-**Metas de bateria mensuráveis: `<3–4%/h` em rota ativa, `<1%/h` em espera**
-(a telemetria coleta `nivelBateria`; o número vira relatório por jornada no
+**Measurable battery goals: `<3–4%/h` in active route, `<1%/h` idle**
+(telemetry collects `batteryLevel`; this metric becomes a shift report on the
 dashboard).
 
-### Estado atual do app Android (rastreio real)
+### Current state of the Android app (real tracking)
 
-- Tela "Jornada de hoje" (dark) observando o `TrackingBus`.
-- **Foreground service** (`FOREGROUND_SERVICE_LOCATION`) executando a policy
-  com FusedLocationProvider, GeofencingClient (~100 m por parada),
-  ActivityRecognition e bateria — upload batch 2–5 min com retry/fila.
-- Permissões runtime pedidas ao iniciar a jornada.
+- "Today's shift" screen (dark mode) observing `TrackingBus`.
+- **Foreground service** (`FOREGROUND_SERVICE_LOCATION`) executing the policy
+  with FusedLocationProvider, GeofencingClient (~100 m per stop),
+  ActivityRecognition, and battery monitoring — batch upload every 2–5 min with retry queue.
+- Runtime permissions requested upon starting the shift.
 
-### Próxima fase
+### Next phase
 
-- Paradas reais via `ApiClient.rotaHoje` (hoje mock) + login do entregador.
-- Fila de telemetria persistente (SQLDelight; hoje em memória).
-- Ícones do launcher (omitidos de propósito no esqueleto).
+- Real stops via `ApiClient.todayRoute` (currently mocked) + courier login.
+- Persistent telemetry queue (SQLDelight; currently in-memory).
+- Launcher icons (intentionally omitted in the skeleton).
 
 ## iOS (SwiftUI)
 
-App em `ios/` consumindo o framework `shared` via CocoaPods (podspec gerado
-pelo Gradle). Compilação exige macOS — ver `ios/README.md` para os passos no
-Mac mini (`./gradlew :shared:podspec` → `pod install` → `xcodegen` → abrir).
+App in `ios/` consuming the `shared` framework via CocoaPods (podspec generated
+by Gradle). Compilation requires macOS — see `ios/README.md` for steps on the
+Mac mini (`./gradlew :shared:podspec` → `pod install` → `xcodegen` → open).
+

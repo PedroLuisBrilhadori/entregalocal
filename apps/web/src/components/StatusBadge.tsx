@@ -1,30 +1,30 @@
 import type { EntregadorStatus, EntregadorVeiculo, PedidoStatus, RotaStatus } from '../api/types';
 
 const PEDIDO: Record<PedidoStatus, { label: string; cls: string }> = {
-  criado: { label: 'criado', cls: 'bg-slate-100 text-slate-700 ring-slate-500/20' },
-  atribuido: { label: 'atribuído', cls: 'bg-indigo-50 text-indigo-700 ring-indigo-500/20' },
-  coletado: { label: 'coletado', cls: 'bg-amber-50 text-amber-800 ring-amber-500/30' },
-  a_caminho: { label: 'a caminho', cls: 'bg-sky-50 text-sky-700 ring-sky-500/20' },
-  entregue: { label: 'entregue', cls: 'bg-emerald-50 text-emerald-700 ring-emerald-500/20' },
-  falhou: { label: 'falhou', cls: 'bg-rose-50 text-rose-700 ring-rose-500/20' },
+  criado: { label: 'created', cls: 'bg-slate-100 text-slate-700 ring-slate-500/20' },
+  atribuido: { label: 'assigned', cls: 'bg-indigo-50 text-indigo-700 ring-indigo-500/20' },
+  coletado: { label: 'collected', cls: 'bg-amber-50 text-amber-800 ring-amber-500/30' },
+  a_caminho: { label: 'on the way', cls: 'bg-sky-50 text-sky-700 ring-sky-500/20' },
+  entregue: { label: 'delivered', cls: 'bg-emerald-50 text-emerald-700 ring-emerald-500/20' },
+  falhou: { label: 'failed', cls: 'bg-rose-50 text-rose-700 ring-rose-500/20' },
 };
 
 const ENTREGADOR: Record<EntregadorStatus, { label: string; cls: string; dot: string }> = {
   offline: { label: 'offline', cls: 'bg-slate-100 text-slate-600 ring-slate-500/20', dot: 'bg-slate-400' },
-  disponivel: { label: 'disponível', cls: 'bg-emerald-50 text-emerald-700 ring-emerald-500/20', dot: 'bg-emerald-500' },
-  em_rota: { label: 'em rota', cls: 'bg-sky-50 text-sky-700 ring-sky-500/20', dot: 'bg-sky-500' },
+  disponivel: { label: 'available', cls: 'bg-emerald-50 text-emerald-700 ring-emerald-500/20', dot: 'bg-emerald-500' },
+  em_rota: { label: 'on route', cls: 'bg-sky-50 text-sky-700 ring-sky-500/20', dot: 'bg-sky-500' },
 };
 
 const VEICULO: Record<EntregadorVeiculo, string> = {
-  moto: 'Moto',
-  bicicleta: 'Bicicleta',
-  carro: 'Carro',
+  moto: 'Motorcycle',
+  bicicleta: 'Bicycle',
+  carro: 'Car',
 };
 
 const ROTA: Record<RotaStatus, { label: string; cls: string; dot: string }> = {
-  planejada: { label: 'planejada', cls: 'bg-slate-100 text-slate-600 ring-slate-500/20', dot: 'bg-slate-400' },
-  em_andamento: { label: 'em andamento', cls: 'bg-sky-50 text-sky-700 ring-sky-500/20', dot: 'bg-sky-500' },
-  concluida: { label: 'concluída', cls: 'bg-emerald-50 text-emerald-700 ring-emerald-500/20', dot: 'bg-emerald-500' },
+  planejada: { label: 'planned', cls: 'bg-slate-100 text-slate-600 ring-slate-500/20', dot: 'bg-slate-400' },
+  em_andamento: { label: 'in progress', cls: 'bg-sky-50 text-sky-700 ring-sky-500/20', dot: 'bg-sky-500' },
+  concluida: { label: 'completed', cls: 'bg-emerald-50 text-emerald-700 ring-emerald-500/20', dot: 'bg-emerald-500' },
 };
 
 function Badge({ label, cls, dot }: { label: string; cls: string; dot?: string }) {
@@ -39,7 +39,7 @@ function Badge({ label, cls, dot }: { label: string; cls: string; dot?: string }
 }
 
 export function PedidoStatusBadge({ status }: { status: PedidoStatus }) {
-  // fallback: status desconhecido nunca pode derrubar a página inteira
+  // fallback: unknown status must never crash the entire page
   const cfg = PEDIDO[status] ?? { label: status, cls: 'bg-slate-100 text-slate-600 ring-slate-500/20' };
   return <Badge label={cfg.label} cls={cfg.cls} />;
 }

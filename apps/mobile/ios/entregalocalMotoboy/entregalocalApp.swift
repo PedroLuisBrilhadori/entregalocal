@@ -1,13 +1,13 @@
 import SwiftUI
 
-// Entry point do app do motoboy (iOS).
+// Entry point of the courier app (iOS).
 //
-// O TrackingService vive no escopo do App (não da View): assim ele sobrevive a
-// navegação e a relances em background (geofence que acorda o processo recria
-// a árvore — jornada morta = eventos ignorados, mesmo guard do Android).
-// O TrackRecorder (PoC rotas/ — gravar traçados de ônibus) segue o mesmo
-// racional: no escopo do App, a gravação NÃO morre se a pessoa trocar de aba.
-// Tema dark permanente — o app é usado na rua, em sol.
+// TrackingService lives at App scope (not View scope): this way it survives
+// navigation and background relaunches (a geofence waking the process recreates
+// the view tree — dead shift = events ignored, same guard as Android).
+// TrackRecorder (rotas/ PoC — record bus tracks) follows the same rationale:
+// at App scope, recording does NOT die if the user switches tabs.
+// Permanent dark theme — the app is used outdoors in sunlight.
 
 @main
 struct entregalocalApp: App {
@@ -19,10 +19,10 @@ struct entregalocalApp: App {
             TabView {
                 JornadaView()
                     .environmentObject(servico)
-                    .tabItem { Label("Jornada", systemImage: "shippingbox.fill") }
+                    .tabItem { Label("Shift", systemImage: "shippingbox.fill") }
                 RegistrarTrajetoView()
                     .environmentObject(gravador)
-                    .tabItem { Label("Trajeto", systemImage: "bus") }
+                    .tabItem { Label("Track", systemImage: "bus") }
             }
             .preferredColorScheme(.dark)
         }

@@ -8,7 +8,7 @@ import { TelemetriaPonto } from '../../database/entities/telemetria-ponto.entity
 import { PublicoController } from './publico.controller';
 import { PublicoService } from './publico.service';
 
-/** Link público de acompanhamento (sem auth — ver PublicoController). */
+/** Public tracking link (no auth — see PublicoController). */
 @Module({
   imports: [
     TypeOrmModule.forFeature([

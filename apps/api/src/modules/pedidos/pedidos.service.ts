@@ -17,7 +17,7 @@ import {
   type PedidoDto,
 } from './dtos/pedido.dto';
 
-/** Transições válidas do ciclo de vida (docs/concepcao.md §3). */
+/** Valid lifecycle transitions (docs/concepcao.md §3). */
 const TRANSICOES: Record<PedidoStatus, PedidoStatus[]> = {
   criado: ['atribuido'],
   atribuido: ['coletado', 'falhou'],
@@ -38,7 +38,7 @@ export class PedidosService {
   ) {}
 
   async criar(empresaId: string, dto: CriarPedidoDto): Promise<PedidoDto> {
-    await this.empresas.buscar(empresaId); // garante tenant válido
+    await this.empresas.buscar(empresaId); // ensures valid tenant
     const pedido = await this.repo.save(
       this.repo.create({
         clienteNome: dto.clienteNome,
@@ -71,7 +71,7 @@ export class PedidosService {
 
   async buscar(id: string): Promise<Pedido> {
     const pedido = await this.repo.findOneBy({ id });
-    if (!pedido) throw new NotFoundException(`pedido ${id} não encontrado`);
+    if (!pedido) throw new NotFoundException(`order ${id} not found`);
     return pedido;
   }
 
@@ -83,7 +83,7 @@ export class PedidosService {
     const pedido = await this.buscar(id);
     if (!TRANSICOES[pedido.status].includes(novo)) {
       throw new BadRequestException(
-        `transição ${pedido.status} → ${novo} inválida`,
+        `transition ${pedido.status} → ${novo} invalid`,
       );
     }
     pedido.status = novo;

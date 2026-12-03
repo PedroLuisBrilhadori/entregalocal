@@ -18,8 +18,8 @@ android {
         versionName = "0.1.0"
     }
 
-    // Esqueleto: minify desligado. Quando ligar, revisar keep rules para os
-    // @Serializable do shared (DTOs são o contrato com a API NestJS).
+    // Skeleton: minify disabled. When enabled, review keep rules for
+    // shared @Serializable classes (DTOs are the contract with the NestJS API).
     buildTypes {
         release {
             isMinifyEnabled = false
@@ -49,12 +49,12 @@ kotlin {
 dependencies {
     implementation(project(":shared"))
 
-    // Rastreio real (§5): FusedLocationProvider + Geofencing + ActivityRecognition
+    // Real tracking (§5): FusedLocationProvider + Geofencing + ActivityRecognition
     implementation("com.google.android.gms:play-services-location:21.3.0")
-    // NotificationCompat/ContextCompat p/ o foreground service (canal LOW + notificação)
+    // NotificationCompat/ContextCompat for the foreground service (LOW channel + notification)
     implementation("androidx.core:core-ktx:1.15.0")
-    // O construtor do ApiClient (shared) expõe HttpClient como default arg —
-    // implementation no shared não vaza p/ compile classpath daqui
+    // ApiClient constructor (shared) exposes HttpClient as default arg —
+    // implementation in shared does not leak to compile classpath here
     implementation(libs.ktor.client.core)
 
     implementation(platform(libs.compose.bom))
@@ -65,3 +65,4 @@ dependencies {
     implementation(libs.lifecycle.runtime.compose)
     implementation(libs.coroutines.android)
 }
+

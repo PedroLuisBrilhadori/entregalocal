@@ -38,16 +38,16 @@ export class EntregadoresService {
 
   async buscar(id: string): Promise<Entregador> {
     const e = await this.repo.findOneBy({ id });
-    if (!e) throw new NotFoundException(`entregador ${id} não encontrado`);
+    if (!e) throw new NotFoundException(`delivery driver ${id} not found`);
     return e;
   }
 
-  /** LGPD: telemetria só é aceita de entregador com consentimento vigente. */
+  /** LGPD: telemetry is only accepted from delivery drivers with current consent. */
   async exigirConsentimento(id: string): Promise<void> {
     const e = await this.buscar(id);
     if (!e.consentimentoLocalizacao) {
       throw new BadRequestException(
-        'entregador sem consentimento de localização (LGPD)',
+        'delivery driver without location consent (LGPD)',
       );
     }
   }
@@ -65,7 +65,7 @@ export class EntregadoresService {
     return toEntregadorDto(await this.repo.save(e));
   }
 
-  /** rota de hoje p/ o app do motoboy (null se não há rota planejada) */
+  /** today's route for the motoboy app (null if there is no planned route) */
   async rotaHoje(id: string): Promise<Rota | null> {
     await this.buscar(id);
     const hoje = new Date().toISOString().slice(0, 10);

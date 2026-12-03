@@ -16,10 +16,10 @@ import type { LatLonDto, OtimizarDto } from './dtos/api-rotas.dto';
 type Ponto = { lat: number; lon: number };
 
 /**
- * Routing-as-a-Service — o mapa e o roteador de Cravinhos como PRODUTO de
- * API (docs/api-rotas.md). Malha viária real (OSRM self-hosted) + TSP com
- * duas estratégias. Sem OSRM no ar o serviço degrada com 503 honesto —
- * produto pago não inventa resposta.
+ * Routing-as-a-Service — the Cravinhos map and router as an API
+ * PRODUCT (docs/api-rotas.md). Real road network (self-hosted OSRM) + TSP with
+ * two strategies. Without OSRM running, the service degrades with a 503 honest error —
+ * paid product does not invent answers.
  */
 @Injectable()
 export class ApiRotasService {
@@ -35,20 +35,20 @@ export class ApiRotasService {
     return `${p.lon},${p.lat}`;
   }
 
-  /** GET /route do OSRM com geometria geojson */
+  /** GET /route of OSRM with geojson geometry */
   async rota(waypoints: Ponto[]): Promise<{
     distanciaM: number;
     duracaoS: number;
     geometria: { type: 'LineString'; coordinates: number[][] };
   }> {
     const url = this.osrmUrl();
-    if (!url) throw new ServiceUnavailableException('roteador indisponível');
+    if (!url) throw new ServiceUnavailableException('router unavailable');
     const r = await fetch(
       `${url}/route/v1/driving/${waypoints.map((p) => this.coords(p)).join(';')}?overview=full&geometries=geojson`,
       { signal: AbortSignal.timeout(5000) },
     );
     if (!r.ok) {
-      throw new BadGatewayException(`OSRM respondeu ${r.status}`);
+      throw new BadGatewayException(`OSRM responded with ${r.status}`);
     }
     const j = (await r.json()) as {
       routes?: Array<{
@@ -60,7 +60,7 @@ export class ApiRotasService {
     };
     if (j.code !== 'Ok' || !j.routes?.[0]) {
       throw new BadGatewayException(
-        `rota não encontrada entre os pontos (${j.code ?? '?'})`,
+        `route not found between points (${j.code ?? '?'})`,
       );
     }
     return {
@@ -73,21 +73,21 @@ export class ApiRotasService {
     };
   }
 
-  /** /table do OSRM — matriz de durações (s) entre todos os pares */
+  /** /table of OSRM — matrix of durations (s) between all pairs */
   async matriz(pontos: Ponto[]): Promise<number[][]> {
     const url = this.osrmUrl();
-    if (!url) throw new ServiceUnavailableException('roteador indisponível');
+    if (!url) throw new ServiceUnavailableException('router unavailable');
     const r = await fetch(
       `${url}/table/v1/driving/${pontos.map((p) => this.coords(p)).join(';')}?annotations=duration`,
       { signal: AbortSignal.timeout(5000) },
     );
-    if (!r.ok) throw new BadGatewayException(`OSRM respondeu ${r.status}`);
+    if (!r.ok) throw new BadGatewayException(`OSRM responded with ${r.status}`);
     const j = (await r.json()) as {
       durations?: (number | null)[][];
       code?: string;
     };
     if (j.code !== 'Ok' || !j.durations) {
-      throw new BadGatewayException(`matriz indisponível (${j.code ?? '?'})`);
+      throw new BadGatewayException(`matrix unavailable (${j.code ?? '?'})`);
     }
     return j.durations.map((row) =>
       row.map((d) => d ?? Number.POSITIVE_INFINITY),
@@ -95,15 +95,15 @@ export class ApiRotasService {
   }
 
   /**
-   * Otimização de paradas (TSP com tempos de rua reais): origem fixa,
-   * sequência ótima (Held-Karp) ou heurística (NN+2-opt), ETAs acumuladas
-   * e duração da jornada. `retornar` (default) fecha o ciclo na origem.
+   * Stop optimization (TSP with real street times): fixed origin,
+   * optimal sequence (Held-Karp) or heuristic (NN+2-opt), accumulated ETAs
+   * and journey duration. `retornar` (default) closes the cycle at the origin.
    */
   async otimizar(dto: OtimizarDto): Promise<{
     estrategia: EstrategiaSequenciamento;
     retornar: boolean;
-    ordem: number[]; // índices das paradas na sequência (0-based, como entrou)
-    etasMin: number[]; // chegada em cada parada, na ordem acima
+    ordem: number[]; // stop indices in the sequence (0-based, as entered)
+    etasMin: number[]; // arrival at each stop, in the order above
     duracaoTotalMin: number;
   }> {
     const pontos = [dto.origem, ...dto.paradas];

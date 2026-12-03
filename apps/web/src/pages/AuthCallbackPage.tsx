@@ -5,11 +5,11 @@ import { IconLogo } from '../components/icons';
 import { me, salvarSessao } from '../api/auth';
 
 /**
- * Fim do fluxo SSO: o backend redireciona para cá com `?token=<jwt>` (sucesso)
- * ou `?erro=<mensagem>`. Com token: valida com GET /auth/me (o token ainda não
- * está salvo — por isso `me(token)` envia ele no header), salva a sessão,
- * limpa a query da URL e vai pro dashboard. Qualquer problema vira o card de
- * erro com "tentar de novo" de volta pro /login.
+ * End of SSO flow: backend redirects here with `?token=<jwt>` (success)
+ * or `?erro=<message>`. With token: validates with GET /auth/me (token not yet
+ * saved — hence `me(token)` sends it in header), saves session,
+ * clears URL query and goes to dashboard. Any issue becomes error card
+ * with "try again" back to /login.
  */
 export function AuthCallbackPage() {
   const navigate = useNavigate();
@@ -19,10 +19,10 @@ export function AuthCallbackPage() {
   const token = params.get('token');
   const erroParam = params.get('erro');
 
-  // Sem token já entra direto no estado de erro (callback sem ?erro, visita
-  // direta à URL) — o efeito abaixo só rota o caminho feliz.
+  // Without token it directly enters error state (callback without ?erro, direct
+  // visit to URL) — effect below only runs happy path.
   const [erro, setErro] = useState<string | null>(
-    token ? null : (erroParam ?? 'Sessão não informada na volta do login.'),
+    token ? null : (erroParam ?? 'Session not provided upon login return.'),
   );
 
   useEffect(() => {
@@ -32,12 +32,12 @@ export function AuthCallbackPage() {
       .then((res) => {
         if (!vivo) return;
         salvarSessao(token, res);
-        queryClient.clear(); // cache do modo demo não vale pra sessão nova
-        navigate('/', { replace: true }); // replace: token sai do histórico
+        queryClient.clear(); // demo mode cache is not valid for new session
+        navigate('/', { replace: true }); // replace: token leaves history
       })
       .catch((err: unknown) => {
         if (!vivo) return;
-        setErro(err instanceof Error ? err.message : 'Não foi possível confirmar o login.');
+        setErro(err instanceof Error ? err.message : 'Could not confirm login.');
       });
     return () => {
       vivo = false;
@@ -54,7 +54,7 @@ export function AuthCallbackPage() {
               entrega<span className="text-teal-400">local</span>
             </h1>
             <p className="mt-1 text-sm text-slate-400">
-              Plataforma de entregas locais · piloto Cravinhos/SP
+              Local delivery platform · Cravinhos/SP pilot
             </p>
           </div>
         </div>
@@ -70,13 +70,13 @@ export function AuthCallbackPage() {
                 onClick={() => navigate('/login', { replace: true })}
                 className="mt-4 w-full rounded-lg bg-teal-600 px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-teal-700"
               >
-                Tentar de novo
+                Try again
               </button>
             </>
           ) : (
             <div className="flex flex-col items-center gap-3 py-6">
               <span className="h-7 w-7 animate-spin rounded-full border-2 border-slate-200 border-t-teal-600" />
-              <p className="text-sm text-slate-500">Confirmando seu login…</p>
+              <p className="text-sm text-slate-500">Confirming your login…</p>
             </div>
           )}
         </div>

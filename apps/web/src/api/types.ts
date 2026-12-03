@@ -1,7 +1,7 @@
 /**
- * Contrato da API NestJS (apps/api/src/modules/<mod>/dtos).
- * Este arquivo espelha EXATAMENTE os DTOs acordados — não inventar campos aqui;
- * se a API mudar, mude aqui e nos DTOs juntos.
+ * NestJS API contract (apps/api/src/modules/<mod>/dtos).
+ * This file mirrors EXACTLY the agreed DTOs — do not invent fields here;
+ * if the API changes, change here and in the DTOs together.
  */
 
 export type PedidoStatus =
@@ -36,14 +36,14 @@ export interface CriarPedidoDto {
   clienteNome: string;
   clienteTelefone: string;
   enderecoTexto: string;
-  /** preenchidos pelo autocomplete — pedido já nasce georreferenciado */
+  /** filled by autocomplete — order is georeferenced from birth */
   lat?: number;
   lon?: number;
   valorCobrar?: number;
   obs?: string;
 }
 
-/** GET /geocoding/buscar — proxy Nominatim (cache 30d na API) */
+/** GET /geocoding/buscar — Nominatim proxy (30d cache on API) */
 export interface GeocodingResultado {
   label: string;
   lat: number;
@@ -68,12 +68,12 @@ export interface CriarEntregadorDto {
 }
 
 // ---------------------------------------------------------------------------
-// Rotas (GET /empresas/:empresaId/rotas, POST /rotas/planejar[-lote])
+// Routes (GET /empresas/:empresaId/rotas, POST /rotas/planejar[-lote])
 // ---------------------------------------------------------------------------
 
 export type RotaStatus = 'planejada' | 'em_andamento' | 'concluida';
 
-/** Parada de uma rota — GET /empresas/:empresaId/rotas?data=YYYY-MM-DD */
+/** Route stop — GET /empresas/:empresaId/rotas?data=YYYY-MM-DD */
 export interface RotaParadaApi {
   ordem: number;
   pedidoId: string;
@@ -82,14 +82,14 @@ export interface RotaParadaApi {
   lat: number;
   lon: number;
   status: PedidoStatus;
-  /** tempo estimado até a parada (min), contado da origem */
+  /** estimated time to stop (min), counted from origin */
   etaMin: number;
 }
 
 /** GET /empresas/:empresaId/rotas?data=YYYY-MM-DD */
 export interface RotaApi {
   id: string;
-  /** dia da rota (YYYY-MM-DD) */
+  /** route day (YYYY-MM-DD) */
   data: string;
   status: RotaStatus;
   entregadorId: string;
@@ -107,10 +107,10 @@ export interface PlanejarRotaDto {
   origemLon: number;
 }
 
-/** POST /rotas/planejar — resultado */
+/** POST /rotas/planejar — result */
 export interface PlanejarRotaResultado {
   rotaId: string;
-  /** sequência ordenada de pedidoIds após a otimização */
+  /** ordered sequence of pedidoIds after optimization */
   ordem: string[];
   duracaoMin: number;
 }
@@ -124,37 +124,37 @@ export interface PlanejarLoteDto {
   origemLon: number;
 }
 
-/** Uma rota atribuída a um entregador dentro de um lote planejado. */
+/** A route assigned to a driver within a planned batch. */
 export interface RotaLotePlanejada {
   entregadorId: string;
   rotaId: string;
-  /** sequência ordenada de pedidoIds após a otimização */
+  /** ordered sequence of pedidoIds after optimization */
   ordem: string[];
   duracaoMin: number;
 }
 
-/** POST /rotas/planejar-lote — resultado */
+/** POST /rotas/planejar-lote — result */
 export interface PlanejarLoteResultado {
   rotas: RotaLotePlanejada[];
-  /** pedidoIds que não entraram em nenhuma rota (ex.: sem coordenada) */
+  /** pedidoIds that didn't enter any route (e.g. without coordinate) */
   ignorados: string[];
 }
 
-/** DELETE /rotas/:id — resultado */
+/** DELETE /rotas/:id — result */
 export interface ExcluirRotaResultado {
   id: string;
   excluida: boolean;
-  /** quantos pedidos das paradas voltaram para 'criado' */
+  /** how many stop orders went back to 'criado' */
   pedidosRevertidos: number;
 }
 
 // ---------------------------------------------------------------------------
-// Captura por foto + modo/plano (apps/api/src/modules/captura) — mesma API
-// para loja e motorista de marketplace, layouts distintos no web.
+// Photo capture + mode/plan (apps/api/src/modules/captura) — same API
+// for store and marketplace driver, distinct web layouts.
 // ---------------------------------------------------------------------------
 
-/** modo da conta: 'loja' = comerciante com motoboys; 'motorista' = entrega
- *  para marketplaces e usa a ferramenta pra si (captura o lote por foto). */
+/** account mode: 'loja' = merchant with delivery riders; 'motorista' = delivers
+ *  for marketplaces and uses tool for self (captures batch by photo). */
 export type ModoEmpresa = 'loja' | 'motorista';
 
 export type PlanoTipo = 'teste' | 'diario' | 'semanal' | 'mensal';
@@ -167,29 +167,29 @@ export interface ModoPlano {
   planoAtivo: boolean;
 }
 
-/** GET /captura/status — saúde do OCR no servidor */
+/** GET /captura/status — server OCR health */
 export interface CapturaStatus {
   ocr: boolean;
 }
 
-/** entrega extraída da foto (POST /captura/foto) — lat null = quem confirma
- *  precisa editar o endereço e buscar a coordenada no mapa. */
+/** delivery extracted from photo (POST /captura/foto) — lat null = whoever
+ *  confirms needs to edit address and search coordinate on map. */
 export interface RascunhoCaptura {
   nome: string | null;
   endereco: string;
-  /** trecho do texto OCR de onde o rascunho saiu (prova p/ conferência) */
+  /** OCR text snippet where draft came from (proof for verification) */
   bruto: string;
   lat: number | null;
   lon: number | null;
 }
 
-/** POST /captura/foto — resultado */
+/** POST /captura/foto — result */
 export interface CapturaFotoResultado {
   textoOcr: string;
   rascunhos: RascunhoCaptura[];
 }
 
-/** POST /captura/confirmar — rascunho já editado na UI */
+/** POST /captura/confirmar — draft already edited in UI */
 export interface RascunhoConfirmarDto {
   nome?: string | null;
   endereco: string;
@@ -203,35 +203,35 @@ export interface RascunhoConfirmarDto {
 export interface CapturaConfirmarDto {
   empresaId: string;
   rascunhos: RascunhoConfirmarDto[];
-  /** planejar a rota na confirmação (1 clique do lote à rota) */
+  /** plan route on confirmation (1 click from batch to route) */
   planejar?: boolean;
   entregadorId?: string;
   estrategia?: 'heuristica' | 'otima';
 }
 
-/** rota criada junto com os pedidos (planejar: true) */
+/** route created along with orders (planejar: true) */
 export interface RotaCaptura {
   rotaId: string;
-  /** sequência ordenada de pedidoIds após a otimização */
+  /** ordered sequence of pedidoIds after optimization */
   ordem: string[];
   duracaoMin: number;
 }
 
-/** POST /captura/confirmar — resultado */
+/** POST /captura/confirmar — result */
 export interface CapturaConfirmarResultado {
   pedidosCriados: string[];
   rota?: RotaCaptura;
-  /** rascunhos que não viraram pedido (ex.: sem coordenada) */
+  /** drafts that didn't become orders (e.g. without coordinate) */
   ignorados: number;
 }
 
 // ---------------------------------------------------------------------------
-// Acompanhamento público (GET /publico/pedidos/:pedidoId/acompanhar) — link
-// que o comércio envia por WhatsApp; sem login, o UUID do pedido é o segredo.
+// Public tracking (GET /publico/pedidos/:pedidoId/acompanhar) — link sent by
+// commerce via WhatsApp; without login, order UUID is the secret.
 // ---------------------------------------------------------------------------
 
-/** Posição do motoboy — só vem com status='a_caminho' + consentimento +
- *  último ponto <5 min (LGPD). Fora disso a API devolve null. */
+/** Rider position — only comes with status='a_caminho' + consent +
+ *  last point <5 min (LGPD). Otherwise API returns null. */
 export interface PosicaoMotoboy {
   lat: number;
   lon: number;
@@ -245,6 +245,6 @@ export interface AcompanharPedido {
   atualizadoEm: string;
   rotaStatus: RotaStatus | null;
   posicaoMotoboy: PosicaoMotoboy | null;
-  /** da parada da rota de hoje; null se o pedido não estiver em rota */
+  /** from today's route stop; null if order is not on route */
   etaMin: number | null;
 }

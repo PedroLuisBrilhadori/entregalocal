@@ -8,6 +8,6 @@ import { GeocodingService } from './geocoding.service';
   imports: [TypeOrmModule.forFeature([GeocodingCache])],
   controllers: [GeocodingController],
   providers: [GeocodingService],
-  exports: [GeocodingService], // usado pelo módulo de integrações
+  exports: [GeocodingService], // used by the integrations module
 })
 export class GeocodingModule {}

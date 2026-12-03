@@ -8,30 +8,30 @@ import {
 } from './sequenciamento';
 
 /**
- * Testes da partição sweep (lote multi-entregador) com matriz sintética —
- * funções puras, sem bootstrap do Nest.
+ * Sweep partition tests (multi-driver batch) with synthetic matrix —
+ * pure functions, no Nest bootstrap.
  *
- * Geometria: origem no centro; 6 paradas nos eixos/diagonais. A varredura
- * angular (atan2(dLat, dLon)) visita na ordem sul(6) → leste(1) → nordeste(2)
- * → norte(3) → noroeste(4) → oeste(5).
+ * Geometry: origin at center; 6 stops on axes/diagonals. Angular sweep
+ * (atan2(dLat, dLon)) visits in order south(6) → east(1) → northeast(2)
+ * → north(3) → northwest(4) → west(5).
  */
 const ORIGEM: Ponto = { lat: 0, lon: 0 };
 const PARADAS: Ponto[] = [
-  { lat: 0, lon: 1 }, // índice 1 — leste, ângulo 0
-  { lat: 1, lon: 1 }, // índice 2 — nordeste, π/4
-  { lat: 1, lon: 0 }, // índice 3 — norte, π/2
-  { lat: 1, lon: -1 }, // índice 4 — noroeste, 3π/4
-  { lat: 0, lon: -1 }, // índice 5 — oeste, π
-  { lat: -1, lon: 0 }, // índice 6 — sul, -π/2
+  { lat: 0, lon: 1 }, // index 1 — east, angle 0
+  { lat: 1, lon: 1 }, // index 2 — northeast, π/4
+  { lat: 1, lon: 0 }, // index 3 — north, π/2
+  { lat: 1, lon: -1 }, // index 4 — northwest, 3π/4
+  { lat: 0, lon: -1 }, // index 5 — west, π
+  { lat: -1, lon: 0 }, // index 6 — south, -π/2
 ];
 
-/** ordem esperada da varredura angular (índices da matriz) */
+/** expected angular sweep order (matrix indices) */
 const ANGULAR = [6, 1, 2, 3, 4, 5];
 
 /**
- * Matriz sintética: manhattan×60s + perturbação determinística (i·7 + j·13
- * mod 11) p/ quebrar empates — sem empates o NN+2-opt é determinístico e o
- * setor único tem que bater com o sequenciar direto.
+ * Synthetic matrix: manhattan×60s + deterministic perturbation (i·7 + j·13
+ * mod 11) to break ties — without ties NN+2-opt is deterministic and the
+ * single sector must match direct sequencing.
  */
 function matrizSintetica(): number[][] {
   const pontos = [ORIGEM, ...PARADAS];
@@ -45,29 +45,29 @@ function matrizSintetica(): number[][] {
 }
 
 describe('particaoSweep', () => {
-  it('K=2: todo pedido aparece exatamente 1 vez, em setores contíguos', () => {
+  it('K=2: every order appears exactly once, in contiguous sectors', () => {
     const setores = particaoSweep(ORIGEM, PARADAS, matrizSintetica(), 2);
 
     expect(setores).toHaveLength(2);
     expect(setores.every((s) => s.length >= 1)).toBe(true);
 
-    // contiguos + cobertura total: os setores, na ordem, reconstroem a
-    // varredura angular fatiada sem sobras nem repetições
+    // contiguous + total coverage: the sectors, in order, reconstruct the
+    // sliced angular sweep without leftovers or repetitions
     expect(setores.flat()).toEqual(ANGULAR);
 
-    // todo pedido (índice 1..6) exatamente 1 vez
+    // every order (index 1..6) exactly 1 time
     const contagem = new Set(setores.flat());
     expect(contagem.size).toBe(6);
     for (let i = 1; i <= 6; i++) expect(contagem.has(i)).toBe(true);
   });
 
-  it('K=3 em 6 pontos: 3 setores contíguos cobrindo tudo', () => {
+  it('K=3 in 6 points: 3 contiguous sectors covering everything', () => {
     const setores = particaoSweep(ORIGEM, PARADAS, matrizSintetica(), 3);
     expect(setores).toHaveLength(3);
     expect(setores.flat()).toEqual(ANGULAR);
   });
 
-  it('K=1: o setor único sequencia igual ao sequenciar simples', () => {
+  it('K=1: single sector sequences equal to simple sequenciar', () => {
     const matriz = matrizSintetica();
     const setores = particaoSweep(ORIGEM, PARADAS, matriz, 1);
 
@@ -78,11 +78,11 @@ describe('particaoSweep', () => {
     expect(sequencia).toEqual(sequenciar(matriz));
   });
 
-  it('K >= nº de pedidos: cada setor fica com no máximo 1 parada', () => {
+  it('K >= number of orders: each sector gets at most 1 stop', () => {
     const matriz = matrizSintetica();
 
     const comK8 = particaoSweep(ORIGEM, PARADAS, matriz, 8);
-    expect(comK8).toHaveLength(6); // só existem 6 pedidos
+    expect(comK8).toHaveLength(6); // only 6 orders exist
     expect(comK8.every((s) => s.length === 1)).toBe(true);
     expect(comK8.flat()).toEqual(ANGULAR);
 
@@ -91,9 +91,9 @@ describe('particaoSweep', () => {
     expect(comK6.every((s) => s.length === 1)).toBe(true);
   });
 
-  it('equilibra por tempo, não por contagem: perna pesada empurra o corte', () => {
-    // matriz em que a perna origem→6 é MUITO mais cara que as demais:
-    // o setor que contém 6 deve ficar com menos paradas que metade
+  it('balances by time, not count: heavy leg pushes the cut', () => {
+    // matrix where origin→6 leg is MUCH more expensive than others:
+    // the sector containing 6 must have fewer stops than half
     const matriz = matrizSintetica();
     matriz[0][6] = 6000;
     matriz[6][0] = 6000;
@@ -101,52 +101,52 @@ describe('particaoSweep', () => {
 
     expect(setores).toHaveLength(2);
     expect(setores.flat()).toEqual(ANGULAR);
-    // 6 é a 1ª parada da varredura; seu setor não pode engolir a metade
+    // 6 is the 1st stop of the sweep; its sector cannot swallow half
     const setorDo6 = setores.find((s) => s.includes(6))!;
     expect(setorDo6.length).toBeLessThan(3);
   });
 
-  it('sem paradas ou K=0: nenhum setor', () => {
+  it('no stops or K=0: no sectors', () => {
     expect(particaoSweep(ORIGEM, [], matrizSintetica(), 3)).toEqual([]);
     expect(particaoSweep(ORIGEM, PARADAS, matrizSintetica(), 0)).toEqual([]);
   });
 });
 
 describe('sequenciarSetor', () => {
-  it('setor vazio: só a origem, duração 0', () => {
+  it('empty sector: origin only, duration 0', () => {
     expect(sequenciarSetor(matrizSintetica(), [])).toEqual({
       sequencia: [0],
       duracaoSeg: 0,
     });
   });
 
-  it('sequência começa na origem e a duração inclui o retorno à matriz', () => {
+  it('sequence starts at origin and duration includes return to matrix', () => {
     const matriz = matrizSintetica();
     const { sequencia, duracaoSeg } = sequenciarSetor(matriz, [1, 2, 3]);
     expect(sequencia[0]).toBe(0);
-    expect(new Set(sequencia).size).toBe(4); // 0 + 3 paradas, sem repetição
+    expect(new Set(sequencia).size).toBe(4); // 0 + 3 stops, no repetition
     let soma = 0;
     for (let i = 1; i < sequencia.length; i++) {
       soma += matriz[sequencia[i - 1]][sequencia[i]];
     }
-    // regra do negócio: jornada termina de volta na origem
+    // business rule: journey ends back at origin
     soma += matriz[sequencia[sequencia.length - 1]][0];
     expect(duracaoSeg).toBe(soma);
   });
 });
 
-describe('matriz euclidiana (fallback)', () => {
-  it('distKm: 1° de longitude no equador ≈ 111 km', () => {
+describe('euclidean matrix (fallback)', () => {
+  it('distKm: 1° of longitude at equator ≈ 111 km', () => {
     expect(distKm({ lat: 0, lon: 0 }, { lat: 0, lon: 1 })).toBeCloseTo(
       111.19,
       1,
     );
   });
 
-  it('mesmo ponto custa 0; 40 km a ~40 km/h = 3600 s', () => {
+  it('same point costs 0; 40 km at ~40 km/h = 3600 s', () => {
     const m = matrizEuclidiana([
       { lat: 0, lon: 0 },
-      { lat: 0, lon: 0.35977 }, // ~40 km no equador (40/111.19)
+      { lat: 0, lon: 0.35977 }, // ~40 km at equator (40/111.19)
     ]);
     expect(m[0][0]).toBe(0);
     expect(m[0][1]).toBeCloseTo(3600, -2);

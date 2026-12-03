@@ -1,22 +1,22 @@
 /**
- * Parser de entregas a partir de texto OCR (foto do lote do marketplace) —
- * FUNÇÃO PURA (docs/concepcao.md § captura). Padrões que cobre:
+ * Delivery parser from OCR text (marketplace batch photo) —
+ * PURE FUNCTION (docs/concepcao.md § capture). Patterns covered:
  *
- *   1. Maria Souza             ← nome (linha sem indicador de via)
- *   Rua Tiradentes, 145        ← endereço (indicador de via)
+ *   1. Maria Souza             ← name (line without street indicator)
+ *   Rua Tiradentes, 145        ← address (street indicator)
  *   2) João Pereira
- *   R. Cerqueira Cesar, 5O     ← OCR: O no lugar de 0
+ *   R. Cerqueira Cesar, 5O     ← OCR: O in place of 0
  *
- * Ruído de OCR tratado: O→0 e l/I/|→1 em números; cabeçalhos ignorados
- * (ENTREGAS, LOTE, PEDIDOS, data etc.).
+ * OCR noise handled: O→0 and l/I/|→1 in numbers; ignored headers
+ * (ENTREGAS, LOTE, PEDIDOS, date etc.).
  */
 
 export interface RascunhoEntrega {
-  /** nome do cliente (linha anterior ao endereço) — null se não achou */
+  /** customer name (line preceding address) — null if not found */
   nome: string | null;
-  /** endereço normalizado (via + número + complemento), sem o nome */
+  /** normalized address (street + number + complement), without the name */
   endereco: string;
-  /** linha original do endereço (auditoria/correção manual na UI) */
+  /** original address line (audit/manual correction in UI) */
   bruto: string;
 }
 
@@ -28,7 +28,7 @@ const VIAS = [
 
 const CABECALHO = /^(entrega|lote|pedido|rota|hoje|lista|relacao|relação|\d{1,2}\/\d{1,2}(\/\d{2,4})?|total|cliente?s|endereço|endereco)\b/i;
 
-/** O/l → 0 e I/|/l → 1 dentro de token numérico (só se há dígito no token). */
+/** O/l → 0 and I/|/l → 1 inside numeric token (only if token contains a digit). */
 function consertarNumero(tok: string): string {
   if (!/\d/.test(tok)) return tok;
   return tok.replace(/[Oo]/g, '0').replace(/[Il|]/g, '1');
@@ -44,14 +44,14 @@ function limpar(linha: string): string {
 }
 
 function semPrefixoItem(linha: string): string {
-  // "1. ", "2) ", "3 - ", "4–" no início
+  // "1. ", "2) ", "3 - ", "4–" at the beginning
   return linha.replace(/^\s*\d{1,3}\s*[.)\-–:]\s*/, '').trim();
 }
 
 /**
- * Extrai pares (nome, endereço) do texto OCR. Endereços sem nome anterior
- * válido ficam com nome=null. Números dentro do endereço são saneados
- * (O→0). Linhas de cabeçalho e vazias não viram entregas.
+ * Extracts pairs (name, address) from OCR text. Addresses without a prior
+ * valid name get name=null. Numbers inside the address are sanitized
+ * (O→0). Header and empty lines do not become deliveries.
  */
 export function extrairEntregas(textoOcr: string): RascunhoEntrega[] {
   const linhas = textoOcr
@@ -65,7 +65,7 @@ export function extrairEntregas(textoOcr: string): RascunhoEntrega[] {
   for (const linha of linhas) {
     if (ehEndereco(linha)) {
       const enderecoLimpo = semPrefixoItem(linha);
-      // saneia números: "145" fica; "5O"→"50"; "I2"→"12"
+      // sanitizes numbers: "145" stays; "5O"→"50"; "I2"→"12"
       const saneado = enderecoLimpo
         .split(' ')
         .map((t) =>
@@ -77,11 +77,11 @@ export function extrairEntregas(textoOcr: string): RascunhoEntrega[] {
         endereco: saneado,
         bruto: linha,
       });
-      ultimoNome = null; // consumido
+      ultimoNome = null; // consumed
       continue;
     }
     const candidato = semPrefixoItem(linha);
-    // cabeçalhos e linhas de ruído não são nomes
+    // headers and noise lines are not names
     if (CABECALHO.test(linha) || /^\d+[.,]?$/.test(candidato)) continue;
     if (candidato.length >= 3 && !ehEndereco(candidato)) {
       ultimoNome = candidato;

@@ -1,15 +1,15 @@
 import type { Entregador, Pedido, RotaApi } from './types';
 
 /**
- * Dados de demonstração de Cravinhos/SP. Servem como `placeholderData` do
- * react-query e como fallback quando a API está offline — a UI nunca quebra
- * sem backend (piloto roda muito tempo sem API no ar).
+ * Cravinhos/SP demonstration data. Serve as react-query `placeholderData`
+ * and as fallback when the API is offline — the UI never breaks without a
+ * backend (pilot runs long periods without API running).
  */
 
-export const EMPRESA_DEMO_NOME = 'Padaria Pão Quente';
+export const EMPRESA_DEMO_NOME = 'Warm Bread Bakery';
 
-/** Data local de hoje no formato YYYY-MM-DD (mesmo formato do filtro
- *  `?data=` de GET /empresas/:empresaId/rotas). */
+/** Today's local date in YYYY-MM-DD format (same format as `?data=` filter of
+ *  GET /empresas/:empresaId/rotas). */
 export function hojeISO(): string {
   const d = new Date();
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(
@@ -17,14 +17,14 @@ export function hojeISO(): string {
   ).padStart(2, '0')}`;
 }
 
-/** Nível de bateria mais recente por entregador (viria da telemetria). */
+/** Most recent battery level per driver (would come from telemetry). */
 export interface BateriaEntregador {
   entregadorId: string;
   nome: string;
   nivelBateria: number;
 }
 
-/** Tempo médio por entrega em Cravinhos (mock — a API ainda não expõe). */
+/** Average time per delivery in Cravinhos (mock — API doesn't expose yet). */
 export const MOCK_TEMPO_MEDIO_MIN = 24;
 
 export const EMPRESA_ID = '00000000-0000-4000-8000-000000000001';
@@ -37,7 +37,7 @@ const ENTREGADORES_IDS = {
   douglas: '77777777-7777-4777-8777-777777777777',
 };
 
-/** Data ISO de hoje com hora/minuto fixos (mantém os mocks sempre "frescos"). */
+/** Today's ISO date with fixed hour/minute (keeps mocks always "fresh"). */
 function hoje(hora: number, minuto: number): string {
   const d = new Date();
   d.setHours(hora, minuto, 0, 0);
@@ -103,7 +103,7 @@ export const mockPedidos: Pedido[] = [
     lat: -21.3405,
     lon: -47.7295,
     valorCobrar: 25.9,
-    obs: 'Pão de forma e 2 pães de queijo',
+    obs: 'Sliced bread and 2 cheese breads',
     status: 'entregue',
     rotaId: ROTA_DEMO_ID,
     entregadorId: ENTREGADORES_IDS.juliana,
@@ -133,7 +133,7 @@ export const mockPedidos: Pedido[] = [
     lat: -21.3431,
     lon: -47.735,
     valorCobrar: 18.5,
-    obs: 'Troco para R$ 20,00',
+    obs: 'Change for R$ 20.00',
     status: 'entregue',
     rotaId: ROTA_DEMO_ID,
     entregadorId: ENTREGADORES_IDS.juliana,
@@ -163,7 +163,7 @@ export const mockPedidos: Pedido[] = [
     lat: -21.3447,
     lon: -47.7279,
     valorCobrar: 33.0,
-    obs: 'Entregar na portaria dos fundos',
+    obs: 'Deliver at the back gate',
     status: 'a_caminho',
     rotaId: ROTA_DEMO_ID,
     entregadorId: ENTREGADORES_IDS.juliana,
@@ -193,7 +193,7 @@ export const mockPedidos: Pedido[] = [
     lat: null,
     lon: null,
     valorCobrar: 89.9,
-    obs: 'Bolo de aniversário — frágil',
+    obs: 'Birthday cake — fragile',
     status: 'criado',
     rotaId: null,
     entregadorId: null,
@@ -208,15 +208,15 @@ export const mockPedidos: Pedido[] = [
     lat: -21.3372,
     lon: -47.7247,
     valorCobrar: 55.0,
-    obs: 'Cliente ausente — reagendar p/ amanhã',
+    obs: 'Client absent — reschedule for tomorrow',
     status: 'falhou',
     rotaId: ROTA_DEMO_ID,
     entregadorId: ENTREGADORES_IDS.juliana,
     createdAt: ontem(16, 40),
   },
   {
-    // criado + georreferenciado: permite demonstrar o planejamento de rota
-    // mesmo com a API offline (fallback mock).
+    // created + georeferenced: allows demonstrating route planning
+    // even with API offline (mock fallback).
     id: 'a1b2c3d4-0009-4009-8009-000000000009',
     empresaId: EMPRESA_ID,
     clienteNome: 'Sérgio Almeida',
@@ -233,9 +233,9 @@ export const mockPedidos: Pedido[] = [
   },
 ];
 
-/** Rota de demonstração (formato RotaApi): 6 paradas no centro de Cravinhos,
- *  coordenadas plausíveis em torno de [-21.342, -47.731]. A geometria do
- *  traçado não vem da API — o mapa busca no OSRM com fallback de linha reta. */
+/** Demo route (RotaApi format): 6 stops in Cravinhos center,
+ *  plausible coordinates around [-21.342, -47.731]. Route geometry does not
+ *  come from API — map fetches from OSRM with straight-line fallback. */
 export const mockRotas: RotaApi[] = [
   {
     id: ROTA_DEMO_ID,

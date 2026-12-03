@@ -7,9 +7,9 @@ import {
 } from 'typeorm';
 
 /**
- * Chave de API por empresa — para PDVs, cardápios digitais e ERPs dos
- * comércios enviarem pedidos (docs/concepcao.md §4-integrações).
- * Guardamos só o SHA-256; a chave completa é exibida UMA vez na criação.
+ * Company API key — for POS systems, digital menus, and business ERPs
+ * to submit orders (docs/concepcao.md §4-integrations).
+ * We store only the SHA-256; the full key is displayed ONCE on creation.
  */
 @Entity('api_keys')
 @Index(['chaveHash'], { unique: true })
@@ -20,7 +20,7 @@ export class ApiKey {
   @Column({ type: 'uuid' })
   empresaId!: string;
 
-  /** primeiros caracteres p/ identificar a chave na UI (ex.: el_ab12cd…) */
+  /** first characters to identify the key in the UI (e.g. el_ab12cd…) */
   @Column({ type: 'varchar', length: 12 })
   prefixo!: string;
 
@@ -36,9 +36,9 @@ export class ApiKey {
   @Column({ type: 'timestamptz', nullable: true })
   ultimoUsoEm?: Date | null;
 
-  /** contagem de chamadas da API de rotas (faturamento por uso, fase 2) */
+  /** route API call count (usage billing, phase 2) */
   @Column({ type: 'bigint', default: 0 })
-  usosTotal!: string; // bigint do pg volta como string
+  usosTotal!: string; // pg bigint returns as string
 
   @CreateDateColumn()
   createdAt!: Date;

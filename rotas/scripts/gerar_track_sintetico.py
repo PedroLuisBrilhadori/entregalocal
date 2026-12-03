@@ -1,15 +1,15 @@
 #!/usr/bin/env python3
-"""Gera um track GPX sintético do corredor Cravinhos → Ribeirão Preto.
+"""Generates a synthetic GPX track for the Cravinhos → Ribeirão Preto corridor.
 
-Serve para testar o pipeline (ingestar_track.py) ponta a ponta antes de
-haver tracks reais. O traçado é uma aproximação grosseira do corredor
-(NÃO é o traçado real da linha — dado fictício, jitter simulado de GPS).
+Used to test the pipeline (ingestar_track.py) end-to-end before real tracks
+are available. The trace is a rough approximation of the corridor
+(NOT the actual line trace — fictitious data, simulated GPS jitter).
 
-Uso:
-  gerar_track_sintetico.py --check              # plano + fixture de dwells, nada escrito
-  gerar_track_sintetico.py [--saida <dir>]      # escreve tracks/raw/<nome>.gpx
+Usage:
+  gerar_track_sintetico.py --check              # plan + dwell fixture, nothing written
+  gerar_track_sintetico.py [--saida <dir>]      # writes tracks/raw/<name>.gpx
 
-Exit codes: 0 ok · 2 uso/pré-requisito · 3 erro de processamento.
+Exit codes: 0 ok · 2 usage/prerequisite · 3 processing error.
 """
 
 from __future__ import annotations
@@ -24,32 +24,32 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from lib.geo import GpxError  # noqa: E402
 
-# Corredor aproximado (waypoints tortos de propósito, para parecer via):
-# centro de Cravinhos → rodovia → entrada leste de Ribeirão → centro.
+# Approximate corridor (intentionally crooked waypoints to look like a road):
+# center of Cravinhos → highway → east entrance of Ribeirão → center.
 WAYPOINTS = [
-    (-21.3397, -47.7296),  # centro de Cravinhos (embarque)
+    (-21.3397, -47.7296),  # center of Cravinhos (boarding)
     (-21.3338, -47.7359),
-    (-21.3240, -47.7482),  # saída p/ rodovia
+    (-21.3240, -47.7482),  # exit to highway
     (-21.3085, -47.7651),
-    (-21.2912, -47.7778),  # meio do corredor
+    (-21.2912, -47.7778),  # middle of corridor
     (-21.2680, -47.7899),
     (-21.2431, -47.8002),
-    (-21.2215, -47.8067),  # entrada leste de Ribeirão
+    (-21.2215, -47.8067),  # east entrance of Ribeirão
     (-21.2080, -47.8095),
-    (-21.1955, -47.8102),  # centro de Ribeirão Preto
+    (-21.1955, -47.8102),  # center of Ribeirão Preto
 ]
 
-# (índice do waypoint, duração da parada em s) — dwells nas "paradas"
+# (waypoint index, stop duration in s) — dwells at "stops"
 PARADAS_SIMULADAS = [(0, 45), (3, 30), (5, 25), (7, 40), (9, 60)]
 
-INTERVALO_S = 3          # 1 ponto a cada 3 s
-VEL_CRUZ = 12.0          # ~43 km/h de cruzeiro
-JITTER_M = 8.0           # ruído de GPS
+INTERVALO_S = 3          # 1 point every 3 s
+VEL_CRUZ = 12.0          # ~43 km/h cruising speed
+JITTER_M = 8.0           # GPS noise
 NOME = "2026-11-22_cravinhos_ida_A_SINTETICO.gpx"
 
 
 def _interp_linha(a, b, dist_passo: float):
-    """Pontos ao longo de a→b a cada dist_passo metros (graus→metros aprox.)."""
+    """Points along a→b every dist_passo meters (degrees→meters approx.)."""
     la1, lo1 = a
     la2, lo2 = b
     dlo = math.radians(lo2 - lo1) * math.cos(math.radians((la1 + la2) / 2))
@@ -63,7 +63,7 @@ def _interp_linha(a, b, dist_passo: float):
 
 
 def gerar_pontos(rng: random.Random) -> list[dict]:
-    """Pontos do track: interpolação dos waypoints + jitter + dwells."""
+    """Track points: waypoint interpolation + jitter + dwells."""
     distancia_passo = VEL_CRUZ * INTERVALO_S
     coords: list[tuple[float, float]] = [WAYPOINTS[0]]
     for a, b in zip(WAYPOINTS, WAYPOINTS[1:]):
@@ -98,7 +98,7 @@ def escrever_gpx(pontos: list[dict], destino: Path) -> None:
     linhas = ['<?xml version="1.0" encoding="UTF-8"?>',
               '<gpx version="1.1" creator="rotaslocal-sintetico" '
               'xmlns="http://www.topografix.com/GPX/1/1">',
-              "<trk><name>SINTETICO cravinhos ida A</name><trkseg>"]
+              "<trk><name>SYNTHETIC cravinhos ida A</name><trkseg>"]
     for p in pontos:
         linhas.append(
             f'<trkpt lat="{p["lat"]:.6f}" lon="{p["lon"]:.6f}">'
@@ -110,55 +110,55 @@ def escrever_gpx(pontos: list[dict], destino: Path) -> None:
 
 
 def _selftest_dwells() -> list[int]:
-    """Fixture mínima: 3 dwells óbvios devem ser achados pela vizinhança lenta."""
+    """Minimum fixture: 3 obvious dwells must be found by slow neighborhood."""
     lento = [(0.0, 0.0)] * 10
     rapido = [(i * 0.001, 0.0) for i in range(10)]
     seq = lento + rapido + lento + rapido + lento
     achados = [i for i in range(2, len(seq) - 2)
                if sum(abs(seq[j][0] - seq[j - 1][0]) < 1e-6 for j in range(i - 2, i + 3)) >= 4]
-    # espera 3 janelas de parada (uma por bloco lento)
+    # expect 3 stop windows (one per slow block)
     return sorted(set(round(i / 10) for i in achados))[:3]
 
 
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--saida", default=str(Path(__file__).resolve().parents[1] / "tracks" / "raw"),
-                    help="diretório de destino (default: tracks/raw do repo)")
+                    help="destination directory (default: repo tracks/raw)")
     ap.add_argument("--sufixo", default="",
-                    help="sufixo no nome (ex.: _2 — p/ gerar várias corridas p/ consolidação)")
+                    help="suffix in name (e.g., _2 — to generate multiple runs for consolidation)")
     ap.add_argument("--seed", type=int, default=42,
-                    help="seed do jitter (muda a corrida; default 42)")
-    ap.add_argument("--check", action="store_true", help="somente plano + fixture, não escreve")
+                    help="jitter seed (changes the run; default 42)")
+    ap.add_argument("--check", action="store_true", help="plan + fixture only, do not write")
     args = ap.parse_args()
 
     destino_dir = Path(args.saida)
     destino = destino_dir / (NOME.replace(".gpx", f"{args.sufixo}.gpx"))
 
-    print("PLANO (track sintético p/ teste do pipeline):")
-    print(f"  [1/1] gerar {len(WAYPOINTS)} waypoints, vel {VEL_CRUZ:.0f} m/s, "
-          f"ponto/{INTERVALO_S}s, {len(PARADAS_SIMULADAS)} paradas simuladas → {destino}")
+    print("PLAN (synthetic track for pipeline testing):")
+    print(f"  [1/1] generate {len(WAYPOINTS)} waypoints, speed {VEL_CRUZ:.0f} m/s, "
+          f"point/{INTERVALO_S}s, {len(PARADAS_SIMULADAS)} simulated stops → {destino}")
     dwells = _selftest_dwells()
     if len(dwells) != 3:
-        print(f"✗ fixture de dwells falhou: {dwells}")
+        print(f"✗ dwell fixture failed: {dwells}")
         return 3
-    print(f"  fixture de dwells ok ({dwells} blocos detectados no fixture)")
+    print(f"  dwell fixture ok ({dwells} blocks detected in fixture)")
 
     if args.check:
-        print("✓ --check: nada escrito")
+        print("✓ --check: nothing written")
         return 0
 
-    rng = random.Random(args.seed)  # determinístico por seed
+    rng = random.Random(args.seed)  # deterministic by seed
     pontos = gerar_pontos(rng)
     try:
         destino_dir.mkdir(parents=True, exist_ok=True)
         escrever_gpx(pontos, destino)
     except OSError as exc:
-        print(f"✗ não conseguiu escrever {destino}: {exc}")
+        print(f"✗ failed to write {destino}: {exc}")
         return 3
     except GpxError as exc:
         print(f"✗ {exc}")
         return 3
-    print(f"✓ {len(pontos)} pontos → {destino}")
+    print(f"✓ {len(pontos)} points → {destino}")
     return 0
 
 

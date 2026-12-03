@@ -48,7 +48,7 @@ export class CriarEntregadorDto {
 }
 
 export class ConsentimentoDto {
-  /** true registra consentimento com timestamp; false revoga */
+  /** true registers consent with timestamp; false revokes */
   @IsIn([true, false])
   consentir!: boolean;
 }

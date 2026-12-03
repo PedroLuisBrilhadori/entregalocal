@@ -13,9 +13,9 @@ import { IconCamera, IconCheck, IconLink, IconPlus } from '../components/icons';
 const inputCls =
   'w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-teal-500 focus:outline-none focus:ring-2 focus:ring-teal-500/30';
 
-/** Copia o link público de acompanhamento — é assim que o comércio manda o
- *  link pro cliente (WhatsApp). navigator.clipboard com fallback silencioso
- *  (execCommand) p/ contextos sem a API; falha nunca alerta nada. */
+/** Copies the public tracking link — this is how the store sends the
+ *  link to the customer (WhatsApp). navigator.clipboard with silent fallback
+ *  (execCommand) for contexts without the API; failure never alerts anything. */
 function copiarLinkAcompanhamento(pedidoId: string): Promise<boolean> {
   const url = `${window.location.origin}/acompanhar/${pedidoId}`;
   const fallback = (): boolean => {
@@ -43,9 +43,9 @@ function copiarLinkAcompanhamento(pedidoId: string): Promise<boolean> {
 }
 
 /**
- * Autocomplete de endereço: digita → debounce 400ms → GET /geocoding/buscar
- * (proxy Nominatim com cache de 30d na API). Ao selecionar uma sugestão,
- * o pedido já nasce com lat/lon — requisito para entrar na roteirização.
+ * Address autocomplete: types → debounce 400ms → GET /geocoding/buscar
+ * (Nominatim proxy with 30d cache in API). When selecting a suggestion,
+ * the order is born with lat/lon — requirement to enter routing.
  */
 function EnderecoAutocomplete({
   value,
@@ -75,11 +75,11 @@ function EnderecoAutocomplete({
         value={value}
         onChange={(e) => {
           onChange(e.target.value);
-          onCoords(null); // texto mudou: coordenada anterior não vale mais
+          onCoords(null); // text changed: previous coordinate no longer valid
         }}
         onFocus={() => setFoco(true)}
         onBlur={() => setTimeout(() => setFoco(false), 150)}
-        placeholder="Rua, número, bairro (ex.: Rua Tiradentes, 100)"
+        placeholder="Street, number, neighborhood (e.g., Rua Tiradentes, 100)"
         className={inputCls}
         required
       />
@@ -89,7 +89,7 @@ function EnderecoAutocomplete({
         </span>
       )}
       {isFetching && (
-        <span className="absolute right-3 top-2.5 text-xs text-slate-400">buscando…</span>
+        <span className="absolute right-3 top-2.5 text-xs text-slate-400">searching…</span>
       )}
       {sugestoes.length > 0 && (
         <ul className="absolute z-10 mt-1 max-h-56 w-full overflow-auto rounded-lg bg-white py-1 shadow-lg ring-1 ring-slate-200">
@@ -99,7 +99,7 @@ function EnderecoAutocomplete({
                 type="button"
                 className="block w-full px-3 py-2 text-left text-sm text-slate-700 hover:bg-teal-50"
                 onMouseDown={(e) => {
-                  e.preventDefault(); // não perder foco antes de selecionar
+                  e.preventDefault(); // do not lose focus before selecting
                   onChange(s.label);
                   onCoords(s);
                 }}
@@ -153,17 +153,17 @@ function NovoPedidoModal({ open, onClose }: { open: boolean; onClose: () => void
   }
 
   return (
-    <Modal open={open} title="Novo pedido" onClose={onClose}>
+    <Modal open={open} title="New order" onClose={onClose}>
       <form onSubmit={onSubmit} className="space-y-4">
         <div>
           <label htmlFor="np-nome" className="mb-1 block text-sm font-medium text-slate-700">
-            Cliente <span className="text-rose-500">*</span>
+            Customer <span className="text-rose-500">*</span>
           </label>
           <input
             id="np-nome"
             value={clienteNome}
             onChange={(e) => setClienteNome(e.target.value)}
-            placeholder="Nome de quem vai receber"
+            placeholder="Name of recipient"
             className={inputCls}
             required
           />
@@ -172,7 +172,7 @@ function NovoPedidoModal({ open, onClose }: { open: boolean; onClose: () => void
         <div className="grid gap-4 sm:grid-cols-2">
           <div>
             <label htmlFor="np-tel" className="mb-1 block text-sm font-medium text-slate-700">
-              Telefone <span className="text-rose-500">*</span>
+              Phone <span className="text-rose-500">*</span>
             </label>
             <input
               id="np-tel"
@@ -186,7 +186,7 @@ function NovoPedidoModal({ open, onClose }: { open: boolean; onClose: () => void
           </div>
           <div>
             <label htmlFor="np-valor" className="mb-1 block text-sm font-medium text-slate-700">
-              Valor a cobrar
+              Amount to collect
             </label>
             <input
               id="np-valor"
@@ -195,7 +195,7 @@ function NovoPedidoModal({ open, onClose }: { open: boolean; onClose: () => void
               step="0.01"
               value={valorCobrar}
               onChange={(e) => setValorCobrar(e.target.value)}
-              placeholder="0,00"
+              placeholder="0.00"
               className={inputCls}
             />
           </div>
@@ -203,9 +203,9 @@ function NovoPedidoModal({ open, onClose }: { open: boolean; onClose: () => void
 
         <div>
           <label htmlFor="np-endereco" className="mb-1 block text-sm font-medium text-slate-700">
-            Endereço <span className="text-rose-500">*</span>{' '}
+            Address <span className="text-rose-500">*</span>{' '}
             <span className="font-normal text-slate-400">
-              (selecione uma sugestão p/ o pedido já nascer no mapa)
+              (select a suggestion so the order starts on the map)
             </span>
           </label>
           <EnderecoAutocomplete
@@ -218,13 +218,13 @@ function NovoPedidoModal({ open, onClose }: { open: boolean; onClose: () => void
 
         <div>
           <label htmlFor="np-obs" className="mb-1 block text-sm font-medium text-slate-700">
-            Observações
+            Notes
           </label>
           <textarea
             id="np-obs"
             value={obs}
             onChange={(e) => setObs(e.target.value)}
-            placeholder="Ex.: troco para R$ 50, portaria dos fundos..."
+            placeholder="E.g.: change for R$ 50, back gate..."
             rows={2}
             className={`${inputCls} resize-none`}
           />
@@ -234,7 +234,7 @@ function NovoPedidoModal({ open, onClose }: { open: boolean; onClose: () => void
           <p className="rounded-lg bg-rose-50 px-3 py-2 text-sm text-rose-700 ring-1 ring-inset ring-rose-500/30">
             {mutation.error instanceof Error
               ? mutation.error.message
-              : 'Não foi possível criar o pedido.'}
+              : 'Could not create order.'}
           </p>
         )}
 
@@ -244,14 +244,14 @@ function NovoPedidoModal({ open, onClose }: { open: boolean; onClose: () => void
             onClick={onClose}
             className="rounded-lg px-4 py-2 text-sm font-medium text-slate-600 hover:bg-slate-100"
           >
-            Cancelar
+            Cancel
           </button>
           <button
             type="submit"
             disabled={!valido || mutation.isPending}
             className="rounded-lg bg-teal-600 px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-teal-700 disabled:cursor-not-allowed disabled:bg-slate-300"
           >
-            {mutation.isPending ? 'Salvando…' : 'Criar pedido'}
+            {mutation.isPending ? 'Saving…' : 'Create order'}
           </button>
         </div>
       </form>
@@ -260,13 +260,13 @@ function NovoPedidoModal({ open, onClose }: { open: boolean; onClose: () => void
 }
 
 const STATUS_FILTRO: Array<{ valor: PedidoStatus | 'todos'; label: string }> = [
-  { valor: 'todos', label: 'Todos' },
-  { valor: 'criado', label: 'Criados' },
-  { valor: 'atribuido', label: 'Atribuídos' },
-  { valor: 'coletado', label: 'Coletados' },
-  { valor: 'a_caminho', label: 'A caminho' },
-  { valor: 'entregue', label: 'Entregues' },
-  { valor: 'falhou', label: 'Falharam' },
+  { valor: 'todos', label: 'All' },
+  { valor: 'criado', label: 'Created' },
+  { valor: 'atribuido', label: 'Assigned' },
+  { valor: 'coletado', label: 'Collected' },
+  { valor: 'a_caminho', label: 'On the way' },
+  { valor: 'entregue', label: 'Delivered' },
+  { valor: 'falhou', label: 'Failed' },
 ];
 
 export function PedidosPage() {
@@ -282,7 +282,7 @@ export function PedidosPage() {
 
   function aoCopiarLink(pedido: Pedido) {
     void copiarLinkAcompanhamento(pedido.id).then((ok) => {
-      if (!ok) return; // falha silenciosa — sem alert
+      if (!ok) return; // silent failure — no alert
       setCopiadoId(pedido.id);
       setTimeout(
         () => setCopiadoId((atual) => (atual === pedido.id ? null : atual)),
@@ -295,8 +295,8 @@ export function PedidosPage() {
     <div className="space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="text-xl font-semibold tracking-tight text-slate-900">Pedidos</h1>
-          <p className="text-sm text-slate-500">{pedidos.length} pedidos cadastrados</p>
+          <h1 className="text-xl font-semibold tracking-tight text-slate-900">Orders</h1>
+          <p className="text-sm text-slate-500">{pedidos.length} registered orders</p>
         </div>
         <div className="flex flex-wrap gap-2">
           <button
@@ -305,7 +305,7 @@ export function PedidosPage() {
             className="inline-flex items-center gap-2 rounded-lg bg-white px-4 py-2.5 text-sm font-semibold text-teal-700 shadow-sm ring-1 ring-slate-200 transition-colors hover:bg-teal-50"
           >
             <IconCamera className="h-4 w-4" />
-            Adicionar por foto
+            Add by photo
           </button>
           <button
             type="button"
@@ -313,7 +313,7 @@ export function PedidosPage() {
             className="inline-flex items-center gap-2 rounded-lg bg-teal-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-teal-700"
           >
             <IconPlus className="h-4 w-4" />
-            Novo pedido
+            New order
           </button>
         </div>
       </div>
@@ -353,13 +353,13 @@ export function PedidosPage() {
           <table className="min-w-full divide-y divide-slate-200 text-sm">
             <thead className="bg-slate-50 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">
               <tr>
-                <th className="px-4 py-3">Cliente</th>
-                <th className="px-4 py-3">Telefone</th>
-                <th className="px-4 py-3">Endereço</th>
-                <th className="px-4 py-3">Valor a cobrar</th>
+                <th className="px-4 py-3">Customer</th>
+                <th className="px-4 py-3">Phone</th>
+                <th className="px-4 py-3">Address</th>
+                <th className="px-4 py-3">Amount to collect</th>
                 <th className="px-4 py-3">Status</th>
-                <th className="px-4 py-3">Criado</th>
-                <th className="px-4 py-3">Acompanhamento</th>
+                <th className="px-4 py-3">Created</th>
+                <th className="px-4 py-3">Tracking</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
@@ -379,9 +379,9 @@ export function PedidosPage() {
                     {p.lat != null && p.lon != null && (
                       <span
                         className="ml-1.5 inline-flex items-center rounded bg-emerald-50 px-1 py-0.5 align-middle text-[10px] font-semibold text-emerald-700"
-                        title="Endereço georreferenciado — elegível à roteirização"
+                        title="Georeferenced address — eligible for routing"
                       >
-                        📍 no mapa
+                        📍 on map
                       </span>
                     )}
                   </td>
@@ -398,18 +398,18 @@ export function PedidosPage() {
                     <button
                       type="button"
                       onClick={() => aoCopiarLink(p)}
-                      title={`Copiar link de acompanhamento de ${p.clienteNome} (mandar pro cliente por WhatsApp)`}
+                      title={`Copy tracking link for ${p.clienteNome} (send to customer via WhatsApp)`}
                       className="inline-flex items-center gap-1.5 rounded-lg px-2 py-1 text-xs font-medium text-slate-500 transition-colors hover:bg-teal-50 hover:text-teal-700"
                     >
                       {copiadoId === p.id ? (
                         <>
                           <IconCheck className="h-3.5 w-3.5 text-emerald-600" />
-                          copiado!
+                          copied!
                         </>
                       ) : (
                         <>
                           <IconLink className="h-3.5 w-3.5" />
-                          copiar link
+                          copy link
                         </>
                       )}
                     </button>
@@ -420,8 +420,8 @@ export function PedidosPage() {
                 <tr>
                   <td colSpan={7} className="px-4 py-10 text-center text-slate-400">
                     {pedidos.length === 0
-                      ? 'Nenhum pedido cadastrado ainda.'
-                      : 'Nenhum pedido com esse filtro.'}
+                      ? 'No orders registered yet.'
+                      : 'No orders with this filter.'}
                   </td>
                 </tr>
               )}
@@ -432,11 +432,11 @@ export function PedidosPage() {
 
       <NovoPedidoModal open={modalAberto} onClose={() => setModalAberto(false)} />
 
-      {/* Mesmo CapturaFoto do motorista — a loja também prefere fotografar a
-          comanda a digitar pedido por pedido. */}
+      {/* Same CapturaFoto as driver — store also prefers photographing the
+          ticket over entering orders one by one. */}
       <Modal
         open={modalFotoAberto}
-        title="Adicionar pedidos por foto"
+        title="Add orders by photo"
         onClose={() => setModalFotoAberto(false)}
       >
         <CapturaFoto />

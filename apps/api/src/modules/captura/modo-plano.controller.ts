@@ -16,9 +16,9 @@ class PlanoDto {
 }
 
 /**
- * Modo da conta (loja × motorista) e plano (teste grátis · diário · semanal
- * · mensal). Ativação de plano no piloto não passa por pagamento — só marca
- * a vigência; cobrança entra na fase de monetização.
+ * Account mode (store × driver) and plan (free trial · daily · weekly
+ * · monthly). Plan activation in pilot does not go through payment — it only marks
+ * validity; billing enters in the monetization phase.
  */
 @Controller('empresas/:empresaId')
 @UseGuards(PosseEmpresaGuard)
@@ -57,7 +57,7 @@ export class ModoPlanoController {
   ) {
     const ate = new Date();
     if (dto.tipo === 'diario') {
-      ate.setHours(23, 59, 59, 0); // fim do dia de trabalho
+      ate.setHours(23, 59, 59, 0); // end of workday
     } else if (dto.tipo === 'semanal') {
       ate.setDate(ate.getDate() + 7);
     } else {

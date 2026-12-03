@@ -9,8 +9,8 @@ import {
 import type { Entregador } from './entregador.entity';
 
 /**
- * Ponto de trajeto coletado pelo app do motoboy — chega SEMPRE em batch
- * (2–5 min ou evento), nunca streaming. Ver docs/concepcao.md §5.
+ * Route point collected by the delivery app — ALWAYS arrives in a batch
+ * (2–5 min or event), never streaming. See docs/concepcao.md §5.
  */
 @Entity('telemetria_pontos')
 @Index(['entregadorId', 'capturadoEm'])
@@ -37,22 +37,22 @@ export class TelemetriaPonto {
   @Column({ type: 'real', nullable: true })
   velocidadeKmh?: number | null;
 
-  /** alimenta o relatório "bateria gasta por jornada" (argumento de venda) */
+  /** feeds the "battery consumed per shift" report (sales argument) */
   @Column({ type: 'real', nullable: true })
   nivelBateria?: number | null;
 
   @Column({ type: 'real', nullable: true })
   precisaoM?: number | null;
 
-  /** estado do tracking no momento da captura (parado/em_movimento/ao_vivo/reserva) */
+  /** tracking state at the moment of capture (stopped/moving/live/background) */
   @Column({ type: 'varchar', length: 16, nullable: true })
   estado?: string | null;
 
-  /** quando o ponto foi capturado no aparelho (relojo local do motoboy) */
+  /** when the point was captured on the device (delivery person's local clock) */
   @Column({ type: 'timestamptz' })
   capturadoEm!: Date;
 
-  /** quando o server recebeu o batch */
+  /** when the server received the batch */
   @Column({ type: 'timestamptz', default: () => 'now()' })
   recebidoEm!: Date;
 }

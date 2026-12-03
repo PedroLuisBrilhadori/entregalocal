@@ -8,9 +8,9 @@ import { promisify } from 'node:util';
 const exec = promisify(execFile);
 
 /**
- * OCR local via tesseract (tessdata_fast pt-BR no repo: infra/ocr/tessdata).
- * Sem serviço externo, sem custo por foto — combina com o plano diário do
- * motorista. Requer OCR_TESSDATA no env apontando pro diretório.
+ * Local OCR via tesseract (tessdata_fast pt-BR/eng in repo: infra/ocr/tessdata).
+ * No external service, no cost per photo — fits the driver's
+ * daily plan. Requires OCR_TESSDATA in env pointing to the directory.
  */
 export class OcrService {
   private get tessdata(): string | null {
@@ -21,26 +21,26 @@ export class OcrService {
     return Boolean(this.tessdata);
   }
 
-  /** roda o OCR numa imagem (png/jpg base64) e devolve o texto */
+  /** runs OCR on an image (base64 png/jpg) and returns the text */
   async textoDe(imagemBase64: string): Promise<string> {
     if (!this.configurado) {
       throw new ServiceUnavailableException(
-        'OCR não configurado (OCR_TESSDATA) — ver docs/concepcao.md § captura',
+        'OCR not configured (OCR_TESSDATA) — see docs/concepcao.md § capture',
       );
     }
     const buf = Buffer.from(imagemBase64, 'base64');
     if (buf.length > 8 * 1024 * 1024) {
-      throw new ServiceUnavailableException('imagem acima de 8 MB');
+      throw new ServiceUnavailableException('image exceeds 8 MB');
     }
-    // assinaturas mínimas: PNG / JPEG
+    // minimum signatures: PNG / JPEG
     const ehPng = buf.subarray(0, 4).toString('hex') === '89504e47';
     const ehJpg = buf[0] === 0xff && buf[1] === 0xd8;
     if (!ehPng && !ehJpg) {
-      throw new ServiceUnavailableException('formato não suportado (PNG/JPG)');
+      throw new ServiceUnavailableException('unsupported format (PNG/JPG)');
     }
     const dir = await mkdtemp(join(tmpdir(), 'el-ocr-'));
     try {
-      const img = join(dir, 'foto'); // tesseract detecta pelo conteúdo
+      const img = join(dir, 'foto'); // tesseract detects from content
       await writeFile(img, buf);
       const { stdout } = await exec(
         'tesseract',
@@ -49,7 +49,7 @@ export class OcrService {
       );
       return stdout;
     } finally {
-      // LGPD: a foto nunca persiste — dir temporário sempre removido
+      // LGPD: photo is never persisted — temp dir always removed
       await rm(dir, { recursive: true, force: true }).catch(() => undefined);
     }
   }

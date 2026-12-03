@@ -1,87 +1,87 @@
 #!/usr/bin/env bash
-# setup.sh — prepara o extract OSM da região e o dado do OSRM (map-matching).
+# setup.sh — prepares regional OSM extract and OSRM data (map-matching).
 #
-# ⚠ STATUS 2026-11-22: BLOQUEADO por fonte de dados (nenhuma das 3 funciona
-# nesta rede agora):
-#   1. Geofabrik: 404 até p/ arquivos listados no índice (só `brazil-latest`,
-#      ~2 GB, e mesmo ele 404 — aparente problema deles no dia);
-#   2. API 0.6 /map: limite de 50k NÓS por chamada — a metade oeste do
-#      corredor (Ribeirão Preto urbana) estoura com folga;
-#   3. Overpass + mirrors (.ch, osm.fr): bloqueados/vazios nesta rede
-#      (mesmo comportamento da sessão "APIs de mapa públicas sem custo").
-# CAMINHOS P/ DESBLOQUEAR (qualquer um serve, depois rode este script):
-#   - aguardar a Geofabrik se normalizar e rodar com URL=brazil-latest
-#     (~2 GB, o osmium recorta o corredor);
-#   - extract custom interativo em https://extract.bbbike.org (polígono do
-#     corredor → .osm.pbf por e-mail/link, minutos) → salvar como
-#     data/regiao.osm.pbf e pular direto p/ o passo [3/4].
-# O map-matching é REFINAMENTO (fase 2.5) — o traçado cru do GPX já renderiza
-# no mapa do site sem isso.
+# ⚠ STATUS 2026-11-22: BLOCKED by data source (none of the 3 work
+# on this network right now):
+#   1. Geofabrik: 404 even for files listed in index (only `brazil-latest`,
+#      ~2 GB, and even that 404 — apparent issue on their end today);
+#   2. API 0.6 /map: limit of 50k NODES per call — the western half of
+#      the corridor (urban Ribeirão Preto) exceeds this easily;
+#   3. Overpass + mirrors (.ch, osm.fr): blocked/empty on this network
+#      (same behavior as "free public map APIs" session).
+# WAYS TO UNBLOCK (any works, then run this script):
+#   - wait for Geofabrik to normalize and run with URL=brazil-latest
+#     (~2 GB, osmium crops the corridor);
+#   - custom interactive extract at https://extract.bbbike.org (corridor polygon
+#     → .osm.pbf via email/link, minutes) → save as data/regiao.osm.pbf and skip
+#     straight to step [3/4].
+# Map-matching is REFINEMENT (phase 2.5) — the raw GPX route already renders
+# on the site map without this.
 #
-# Uso:
-#   setup.sh --check    # pré-requisitos + plano, NADA baixa
-#   setup.sh            # executa tudo (idempotente por presença dos arquivos)
+# Usage:
+#   setup.sh --check    # prerequisites + plan, downloads NOTHING
+#   setup.sh            # executes everything (idempotent by file presence)
 #
-# Exit codes: 0 ok · 2 pré-requisito ausente · 3 falha de execução.
+# Exit codes: 0 ok · 2 missing prerequisite · 3 execution failure.
 set -euo pipefail
 
 DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 DATA="$DIR/data"
-BBOX="-47.90,-21.80,-47.30,-21.05"   # oeste,sul,leste,norte (Ribeirão⇄Jardinópolis)
+BBOX="-47.90,-21.80,-47.30,-21.05"   # west,south,east,north (Ribeirão⇄Jardinópolis)
 
 CHECK=0
 [ "${1:-}" = "--check" ] && CHECK=1
 
-echo "PLANO (OSRM data p/ map-matching — corredor Ribeirão/Cravinhos/Jardinópolis):"
-echo "  [1/4] baixar 2 metades do corredor pela API 0.6 do OSM (Geofabrik 404 no dia)"
+echo "PLAN (OSRM data for map-matching — Ribeirão/Cravinhos/Jardinópolis corridor):"
+echo "  [1/4] download 2 halves of the corridor via OSM API 0.6 (Geofabrik 404 today)"
 echo "  [2/4] osmium merge → regiao.osm.pbf (bbox $BBOX)"
 echo "  [3/4] osrm-extract (car) + partition + customize"
-echo "  [4/4] pronto: docker compose up -d → http://127.0.0.1:6050"
+echo "  [4/4] ready: docker compose up -d → http://127.0.0.1:6050"
 
-falta=()
-command -v docker >/dev/null || falta+=("docker")
-if [ ${#falta[@]} -gt 0 ]; then
-  echo "✗ pré-requisito ausente: ${falta[*]}"
+missing=()
+command -v docker >/dev/null || missing+=("docker")
+if [ ${#missing[@]} -gt 0 ]; then
+  echo "✗ missing prerequisite: ${missing[*]}"
   exit 2
 fi
 
 if [ "$CHECK" = 1 ]; then
-  echo "✓ --check: docker ok; destino $DATA"
-  [ -f "$DATA/regiao.osm.pbf" ] && echo "  (regiao.osm.pbf já existe — download/merge pulados)"
+  echo "✓ --check: docker ok; destination $DATA"
+  [ -f "$DATA/regiao.osm.pbf" ] && echo "  (regiao.osm.pbf already exists — download/merge skipped)"
   exit 0
 fi
 
 mkdir -p "$DATA"
 
-# Fonte: API 0.6 direta do OSM (Geofabrik estava 404 no dia 2026-11-22, mesmo
-# p/ arquivos listados no índice; Overpass bloqueado nesta rede — ver sessão
-# "APIs de mapa públicas sem custo"). O limite da rota /map é 0.25°² por
-# chamada: o corredor (0.45°²) vai em DUAS metades SEM sobreposição; objetos
-# que cruzam a emenda vêm nas duas (a API devolve ways inteiros) e o
-# `osmium merge` colapsa as cópias idênticas.
+# Source: Direct OSM API 0.6 (Geofabrik was 404 on 2026-11-22, even
+# for files listed in index; Overpass blocked on this network — see session
+# "free public map APIs"). The /map route limit is 0.25°² per
+# call: the corridor (0.45°²) is split into TWO halves WITHOUT overlap; objects
+# crossing the seam appear in both (API returns full ways) and
+# `osmium merge` collapses identical copies.
 METADE_OESTE="bbox=-47.90,-21.80,-47.60,-21.05"   # 0.30°×0.75° = 0.225°² ✓
 METADE_LESTE="bbox=-47.60,-21.80,-47.30,-21.05"   # idem ✓
 
 if [ ! -f "$DATA/regiao.osm.pbf" ]; then
-  echo "[1/4] baixando 2 metades do corredor pela API 0.6 (pode levar minutos)…"
+  echo "[1/4] downloading 2 corridor halves via API 0.6 (may take minutes)..."
   curl -fsSL --retry 3 --max-time 900 -A "rotaslocal-poc/0.1" \
     -o "$DATA/oeste.osm.xml" "https://api.openstreetmap.org/api/0.6/map?$METADE_OESTE"
   curl -fsSL --retry 3 --max-time 900 -A "rotaslocal-poc/0.1" \
     -o "$DATA/leste.osm.xml" "https://api.openstreetmap.org/api/0.6/map?$METADE_LESTE"
 else
-  echo "[1/4] regiao.osm.pbf já existe — pulando download"
+  echo "[1/4] regiao.osm.pbf already exists — skipping download"
 fi
 
-echo "[2/4] merge das metades → regiao.osm.pbf (osmium colapsa duplicados da emenda)…"
+echo "[2/4] merging halves → regiao.osm.pbf (osmium collapses seam duplicates)..."
 if [ ! -f "$DATA/regiao.osm.pbf" ]; then
   docker run --rm -v "$DATA":/data ghcr.io/project-osrm/osrm-backend \
     osmium merge --overwrite /data/oeste.osm.xml /data/leste.osm.xml -o /data/regiao.osm.pbf
-  echo "  (xmls das metades ficam em $DATA — pode apagar p/ economizar disco)"
+  echo "  (half XMLs remain in $DATA — you can delete them to save disk space)"
 else
-  echo "  regiao.osm.pbf já existe — pulando"
+  echo "  regiao.osm.pbf already exists — skipping"
 fi
 
-echo "[3/4] preparando OSRM (car)…"
+echo "[3/4] preparing OSRM (car)..."
 docker run --rm -v "$DATA":/data ghcr.io/project-osrm/osrm-backend \
   osrm-extract -p /opt/car.lua /data/regiao.osm.pbf
 docker run --rm -v "$DATA":/data ghcr.io/project-osrm/osrm-backend \
@@ -89,5 +89,5 @@ docker run --rm -v "$DATA":/data ghcr.io/project-osrm/osrm-backend \
 docker run --rm -v "$DATA":/data ghcr.io/project-osrm/osrm-backend \
   osrm-customize /data/regiao.osrm
 
-echo "[4/4] pronto. Suba com: docker compose -f $(realpath "$DIR/compose.yaml") up -d"
-echo "  match de teste: curl 'http://127.0.0.1:6050/match/v1/driving/-47.73,-21.34;-47.81,-21.18?overview=false'"
+echo "[4/4] ready. Start with: docker compose -f $(realpath "$DIR/compose.yaml") up -d"
+echo "  test match: curl 'http://127.0.0.1:6050/match/v1/driving/-47.73,-21.34;-47.81,-21.18?overview=false'"

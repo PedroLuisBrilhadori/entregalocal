@@ -15,13 +15,13 @@ export interface RequisicaoComToken extends Request {
 }
 
 /**
- * Guard de SESSÃO opcional + posse de tenant nos endpoints
+ * Optional SESSION Guard + tenant ownership on endpoints
  * `/empresas/:empresaId/...`:
  *
- * - SEM Authorization → modo demonstração (empresa demo) — transição do
- *   piloto; integrações continuam com X-API-Key própria.
- * - COM Authorization → valida JWT; se a rota tem :empresaId e ele difere
- *   do token → 403 (loja não vê loja).
+ * - WITHOUT Authorization → demo mode (demo company) — pilot transition;
+ *   integrations continue with their own X-API-Key.
+ * - WITH Authorization → validates JWT; if the route has :empresaId and it differs
+ *   from the token → 403 (store doesn't see store).
  */
 @Injectable()
 export class PosseEmpresaGuard implements CanActivate {
@@ -32,24 +32,24 @@ export class PosseEmpresaGuard implements CanActivate {
       RequisicaoComToken & { params?: Record<string, string>; body?: { empresaId?: string } }
     >();
     const header = req.headers.authorization;
-    if (!header?.startsWith('Bearer ')) return true; // modo demo
+    if (!header?.startsWith('Bearer ')) return true; // demo mode
 
     let payload: { sub?: string; empresaId?: string };
     try {
       payload = this.jwt.verify(header.slice(7));
     } catch {
-      throw new UnauthorizedException('sessão inválida ou expirada');
+      throw new UnauthorizedException('invalid or expired session');
     }
     req.usuarioId = payload.sub;
     req.tokenEmpresaId = payload.empresaId;
 
-    // posse no PATH (/empresas/:empresaId/...) e no BODY (planejar, lote,
-    // despacho — empresaId vem no corpo, não na rota)
+    // ownership in PATH (/empresas/:empresaId/...) and BODY (plan, batch,
+    // dispatch — empresaId comes in the body, not the route)
     const empresaRota = req.params?.empresaId;
     const empresaBody = req.body?.empresaId;
     for (const alvo of [empresaRota, empresaBody]) {
       if (alvo && payload.empresaId && alvo !== payload.empresaId) {
-        throw new ForbiddenException('recurso de outra empresa');
+        throw new ForbiddenException('resource from another company');
       }
     }
     return true;

@@ -1,4 +1,4 @@
-// raiz do monorepo mobile — plugins declarados nos módulos via version catalog
+// mobile monorepo root — plugins declared in modules via version catalog
 plugins {
     alias(libs.plugins.kotlin.multiplatform) apply false
     alias(libs.plugins.kotlin.android) apply false
@@ -8,3 +8,4 @@ plugins {
     alias(libs.plugins.android.application) apply false
     alias(libs.plugins.android.library) apply false
 }
+

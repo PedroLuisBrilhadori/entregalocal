@@ -43,9 +43,9 @@ export class RoteirizacaoService {
   ) {}
 
   /**
-   * Monta a rota do dia: matriz de tempos (OSRM quando no ar; senão cai em
-   * euclidiana a ~40 km/h — cidade pequena, serve p/ demo) + sequenciamento
-   * nearest-neighbor + 2-opt (concepção §4).
+   * Builds today's route: time matrix (OSRM when up; otherwise falls back to
+   * euclidean at ~40 km/h — small town, works for demo) + sequencing
+   * nearest-neighbor + 2-opt (design §4).
    */
   async planejar(input: {
     empresaId: string;
@@ -64,13 +64,13 @@ export class RoteirizacaoService {
       input.pedidoIds,
     );
 
-    // índice 0 = origem (a loja); 1..n = paradas
+    // index 0 = origin (the store); 1..n = stops
     const pontos: Ponto[] = [
       input.origem,
       ...validos.map((p) => ({ lat: p.lat!, lon: p.lon! })),
     ];
     const matriz = await this.sequenciamento.matrizDeTempos(pontos);
-    // 'otima' = Held-Karp exato (≤15 paradas); 'heuristica' = NN + 2-opt
+    // 'otima' = exact Held-Karp (≤15 stops); 'heuristica' = NN + 2-opt
     const sequencia =
       input.estrategia === 'otima' ? sequenciarExato(matriz) : sequenciar(matriz);
 
@@ -85,10 +85,10 @@ export class RoteirizacaoService {
   }
 
   /**
-   * Lote multi-entregador: N pedidos → K entregadores. Partição por
-   * varredura angular (setores contíguos equilibrando tempo estimado) e,
-   * por setor, o mesmo sequenciamento nearest-neighbor + 2-opt do planejar.
-   * Uma única chamada OSRM p/ a matriz completa.
+   * Multi-driver batch: N orders → K drivers. Partitioning by
+   * angular sweep (contiguous sectors balancing estimated time) and,
+   * per sector, the same nearest-neighbor + 2-opt sequencing as planejar.
+   * A single OSRM call for the complete matrix.
    */
   async planejarLote(input: {
     empresaId: string;
@@ -107,7 +107,7 @@ export class RoteirizacaoService {
     estrategia: EstrategiaSequenciamento;
   }> {
     if (new Set(input.entregadorIds).size !== input.entregadorIds.length) {
-      throw new BadRequestException('entregadorIds contém duplicados');
+      throw new BadRequestException('entregadorIds contains duplicates');
     }
     await this.exigirEntregadoresDaEmpresa(
       input.empresaId,
@@ -119,7 +119,7 @@ export class RoteirizacaoService {
       input.pedidoIds,
     );
 
-    // índice 0 = origem; 1..n = paradas (mesma ordem de `validos`)
+    // index 0 = origin; 1..n = stops (same order as `validos`)
     const paradas = validos.map((p) => ({ lat: p.lat!, lon: p.lon! }));
     const matriz = await this.sequenciamento.matrizDeTempos([
       input.origem,
@@ -153,12 +153,12 @@ export class RoteirizacaoService {
     };
   }
 
-  /** Rotas do dia p/ o dashboard (default: hoje), createdAt DESC. */
+  /** Routes of the day for dashboard (default: today), createdAt DESC. */
   async listarRotasDaEmpresa(
     empresaId: string,
     data?: string,
   ): Promise<RotaDto[]> {
-    await this.empresas.buscar(empresaId); // garante tenant válido
+    await this.empresas.buscar(empresaId); // ensures valid tenant
     const dia = data ?? new Date().toISOString().slice(0, 10);
     const rotas = await this.rotas.find({
       where: { empresaId, data: dia },
@@ -169,11 +169,11 @@ export class RoteirizacaoService {
   }
 
   /**
-   * Exclui a rota e devolve os pedidos das paradas p/ 'criado', sem
-   * entregador — reposição p/ o planejamento (dados de teste acumulados
-   * etc.). Update DIRETO no repo (não passa por avancarStatus, que exige a
-   * sequência do ciclo de vida): aqui o efeito final é o que importa, e
-   * repetir a chamada não muda nada (404 na segunda).
+   * Deletes route and returns stop orders to 'created', without
+   * driver — replacement for planning (accumulated test data
+   * etc.). DIRECT update in repo (does not pass through avancarStatus, which requires
+   * lifecycle sequence): here the final effect is what matters, and
+   * repeating the call changes nothing (404 on the second).
    */
   async excluir(
     id: string,
@@ -188,11 +188,11 @@ export class RoteirizacaoService {
       relations: { paradas: true },
     });
     if (!rota) {
-      throw new NotFoundException(`rota ${id} não encontrada`);
+      throw new NotFoundException(`route ${id} not found`);
     }
-    // posse: logado só exclui rota da própria empresa (modo demo = sem checagem)
+    // ownership: logged-in only deletes route of own company (demo mode = no check)
     if (opts?.empresaPermitida && rota.empresaId !== opts.empresaPermitida) {
-      throw new ForbiddenException('recurso de outra empresa');
+      throw new ForbiddenException('resource from another company');
     }
 
     const pedidoIds = (rota.paradas ?? []).map((p) => p.pedidoId);
@@ -206,14 +206,14 @@ export class RoteirizacaoService {
     await this.rotas.delete(rota.id);
 
     this.logger.log(
-      `rota ${rota.id} excluída — ${pedidoIds.length} pedido(s) de volta p/ 'criado'`,
+      `route ${rota.id} deleted — ${pedidoIds.length} order(s) back to 'created'`,
     );
     return { id, excluida: true, pedidosRevertidos: pedidoIds.length };
   }
 
   /**
-   * Pedidos da empresa COM coordenadas — os demais são ignorados com warn
-   * (ids de outra empresa, inexistentes ou sem geocode).
+   * Company orders WITH coordinates — others are ignored with warn
+   * (other company IDs, non-existent, or without geocode).
    */
   private async carregarPedidosValidos(
     empresaId: string,
@@ -225,18 +225,18 @@ export class RoteirizacaoService {
     const validos = lista.filter((p) => p.lat != null && p.lon != null);
     if (validos.length < 1) {
       throw new BadRequestException(
-        'nenhum pedido válido (ids de outra empresa, inexistentes ou sem coordenadas)',
+        'no valid orders (other company IDs, non-existent, or without coordinates)',
       );
     }
     if (validos.length !== pedidoIds.length) {
       this.logger.warn(
-        `${pedidoIds.length - validos.length} pedidos ignorados no planejamento`,
+        `${pedidoIds.length - validos.length} orders ignored in planning`,
       );
     }
     return validos;
   }
 
-  /** Entregadores têm que existir E pertencer à empresa (regra multi-tenant). */
+  /** Drivers must exist AND belong to the company (multi-tenant rule). */
   private async exigirEntregadoresDaEmpresa(
     empresaId: string,
     ids: string[],
@@ -248,22 +248,22 @@ export class RoteirizacaoService {
       const achados = new Set(encontrados.map((e) => e.id));
       const faltando = ids.filter((id) => !achados.has(id));
       throw new BadRequestException(
-        `entregadores não encontrados nesta empresa: ${faltando.join(', ')}`,
+        `delivery drivers not found in this company: ${faltando.join(', ')}`,
       );
     }
   }
 
   /**
-   * Persiste Rota + RotaParada na sequência dada (índices da matriz completa;
-   * 0 = origem) com ETA acumulada, e avança os pedidos da sequência p/
-   * 'atribuido' — o mesmo efeito do planejar simples.
+   * Persists Route + RouteStop in the given sequence (complete matrix indices;
+   * 0 = origin) with accumulated ETA, and advances sequence orders to
+   * 'atribuido' — same effect as simple planning.
    */
   private async materializarRota(input: {
     empresaId: string;
     entregadorId: string;
     matriz: number[][];
     sequencia: number[];
-    /** pedidos[i] ↔ índice i+1 da matriz */
+    /** orders[i] ↔ matrix index i+1 */
     pedidos: Pedido[];
   }): Promise<{ rotaId: string; ordem: string[]; duracaoMin: number }> {
     const hoje = new Date().toISOString().slice(0, 10);
@@ -276,7 +276,7 @@ export class RoteirizacaoService {
       }),
     );
 
-    // paradas na ordem da sequência, com ETA acumulada desde a origem
+    // stops in sequence order, with accumulated ETA from origin
     let t = 0;
     let prev = 0;
     const paradas: RotaParada[] = [];
@@ -295,8 +295,8 @@ export class RoteirizacaoService {
     }
     await this.paradas.save(paradas);
 
-    // regra do negócio: a jornada termina de volta à matriz — a duração
-    // total (o que o comerciante vê) inclui a perna final
+    // business rule: the journey ends back at the matrix — total duration
+    // (what the merchant sees) includes the final leg
     const retornoSeg =
       paradas.length > 0 ? input.matriz[input.sequencia[input.sequencia.length - 1]][0] : 0;
     rota.retornoMin = Math.round(retornoSeg / 60);

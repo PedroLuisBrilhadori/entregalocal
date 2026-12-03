@@ -3,10 +3,10 @@ import { IconLogo } from '../components/icons';
 import { SSO_LOGIN_URL } from '../api/auth';
 
 /**
- * Login real via SSO/Authentik (OIDC): o botão faz um REDIRECT completo para
- * `GET /auth/sso/login` (o backend responde 302 para o Authentik). O fluxo
- * volta em `/auth-callback?token=<jwt>`. Sessão não é obrigatória: o link
- * "demonstração" entra no dashboard com a empresa demo.
+ * Real login via SSO/Authentik (OIDC): button does a full REDIRECT to
+ * `GET /auth/sso/login` (backend responds 302 to Authentik). The flow
+ * returns at `/auth-callback?token=<jwt>`. Session is optional: the
+ * "demonstration" link enters the dashboard with the demo company.
  */
 export function LoginPage() {
   return (
@@ -19,7 +19,7 @@ export function LoginPage() {
               entrega<span className="text-teal-400">local</span>
             </h1>
             <p className="mt-1 text-sm text-slate-400">
-              Plataforma de entregas locais · piloto Cravinhos/SP
+              Local delivery platform · Cravinhos/SP pilot
             </p>
           </div>
         </div>
@@ -32,16 +32,16 @@ export function LoginPage() {
             }}
             className="w-full rounded-lg bg-teal-600 px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-teal-700"
           >
-            Entrar com SSO
+            Sign in with SSO
           </button>
           <p className="mt-3 text-center text-xs text-slate-400">
-            Acesso para lojas parceiras — no primeiro login a loja é criada
-            automaticamente.
+            Access for partner stores — on first login the store is created
+            automatically.
           </p>
 
           <div className="my-4 flex items-center gap-3 text-xs text-slate-400">
             <span className="h-px flex-1 bg-slate-200" />
-            ou
+            or
             <span className="h-px flex-1 bg-slate-200" />
           </div>
 
@@ -49,7 +49,7 @@ export function LoginPage() {
             to="/"
             className="block w-full text-center text-sm font-medium text-slate-500 transition-colors hover:text-teal-600"
           >
-            só quero ver a demonstração →
+            I just want to view the demo →
           </Link>
         </div>
       </div>

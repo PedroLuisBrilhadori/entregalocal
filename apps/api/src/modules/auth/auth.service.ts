@@ -6,19 +6,19 @@ import { Empresa } from '../../database/entities/empresa.entity';
 import { Usuario } from '../../database/entities/usuario.entity';
 
 /**
- * SSO via Authentik (OIDC Authorization Code). O provedor é o dono da
- * identidade; a API apenas troca o code, resolve o usuário (primeiro login
- * cria loja + admin automaticamente — onboarding sem fricção do piloto) e
- * emite um JWT de SESSÃO próprio (30d) reaproveitado pelo PosseEmpresaGuard.
+ * SSO via Authentik (OIDC Authorization Code). The provider owns the
+ * identity; the API merely exchanges the code, resolves the user (first login
+ * creates store + admin automatically — friction-free pilot onboarding) and
+ * issues its own SESSION JWT (30d) reused by PosseEmpresaGuard.
  *
- * Config (.env): AUTHENTIK_ISSUER (base do provider no Authentik, ex.:
- * https://sso.exemplo.com/application/o/entregalocal), AUTHENTIK_CLIENT_ID,
- * AUTHENTIK_CLIENT_SECRET, WEB_URL (dashboard), API_URL pública (redirect_uri).
+ * Config (.env): AUTHENTIK_ISSUER (provider base in Authentik, e.g.:
+ * https://sso.example.com/application/o/entregalocal), AUTHENTIK_CLIENT_ID,
+ * AUTHENTIK_CLIENT_SECRET, WEB_URL (dashboard), public API_URL (redirect_uri).
  */
 @Injectable()
 export class AuthService {
   private readonly logger = new Logger(AuthService.name);
-  /** discovery em memória (TTL 1h) e states CSRF pendentes (TTL 10 min) */
+  /** in-memory discovery (TTL 1h) and pending CSRF states (TTL 10 min) */
   private discovery?: { expira: number; doc?: DiscoveryDoc };
   private readonly states = new Map<string, number>();
 
@@ -36,7 +36,7 @@ export class AuthService {
     );
   }
 
-  /** SSRF-guard: issuer só pode ser http(s) — config de admin, mas valida */
+  /** SSRF-guard: issuer can only be http(s) — admin config, but validates */
   private get issuerValido(): boolean {
     return /^https?:\/\//.test(process.env.AUTHENTIK_ISSUER ?? '');
   }
@@ -49,7 +49,7 @@ export class AuthService {
     return process.env.API_URL ?? 'http://localhost:3000';
   }
 
-  /** URL de autorização (302 do controller) — cria state anti-CSRF */
+  /** Authorization URL (302 from controller) — creates anti-CSRF state */
   async urlLogin(): Promise<string> {
     const doc = await this.discoveryDoc();
     const state = crypto.randomUUID();
@@ -67,12 +67,12 @@ export class AuthService {
   }
 
   /**
-   * Troca o code, confirma a identidade no userinfo e devolve a URL final
-   * do dashboard com o token de sessão (ou com erro).
+   * Exchanges the code, confirms identity in userinfo and returns the final
+   * dashboard URL with the session token (or with an error).
    */
   async callback(code: string, state: string): Promise<string> {
     if (!this.states.delete(state)) {
-      return `${this.webUrl}/auth-callback?erro=${encodeURIComponent('sessão de login expirada — tente de novo')}`;
+      return `${this.webUrl}/auth-callback?erro=${encodeURIComponent('login session expired — try again')}`;
     }
     try {
       const doc = await this.discoveryDoc();
@@ -90,7 +90,7 @@ export class AuthService {
       }).then((r) => r.json())) as { access_token?: string; error?: string };
 
       if (!tokenResp.access_token) {
-        throw new Error(`token exchange falhou (${tokenResp.error ?? '?'})`);
+        throw new Error(`token exchange failed (${tokenResp.error ?? '?'})`);
       }
       const info = (await fetch(doc.userinfo_endpoint, {
         headers: { Authorization: `Bearer ${tokenResp.access_token}` },
@@ -108,13 +108,13 @@ export class AuthService {
       const sessao = await this.resolverUsuario({
         sub: info.sub,
         email: info.email?.toLowerCase() ?? `${info.sub}@sso.local`,
-        nome: info.name ?? info.preferred_username ?? 'Usuário SSO',
+        nome: info.name ?? info.preferred_username ?? 'SSO User',
         apelidoLoja: info.preferred_username,
       });
       return `${this.webUrl}/auth-callback?token=${sessao.token}`;
     } catch (e) {
-      this.logger.warn(`SSO callback falhou: ${String(e)}`);
-      return `${this.webUrl}/auth-callback?erro=${encodeURIComponent('não foi possível concluir o login (SSO)')}`;
+      this.logger.warn(`SSO callback failed: ${String(e)}`);
+      return `${this.webUrl}/auth-callback?erro=${encodeURIComponent('could not complete login (SSO)')}`;
     }
   }
 
@@ -127,8 +127,8 @@ export class AuthService {
   }
 
   /**
-   * Primeiro login cria a loja (onboarding automático do piloto) com origem
-   * no centro de Cravinhos; logins seguintes reutilizam a empresa do usuário.
+   * First login creates the store (automatic pilot onboarding) originating
+   * at the center of Cravinhos; subsequent logins reuse the user's company.
    */
   private async resolverUsuario(info: {
     sub: string;
@@ -157,7 +157,7 @@ export class AuthService {
           empresaId: empresa.id,
           nome: info.nome,
           email: info.email,
-          senhaHash: '(sso)', // autenticação é do provedor; campo fica obsoleto
+          senhaHash: '(sso)', // authentication is handled by provider; field becomes obsolete
           providerSub: info.sub,
           papel: 'admin',
         }),
@@ -167,7 +167,7 @@ export class AuthService {
       await this.usuarios.save(usuario);
     }
     const empresa = await this.empresas.findOneBy({ id: usuario.empresaId });
-    if (!empresa) throw new UnauthorizedException('empresa do usuário não encontrada');
+    if (!empresa) throw new UnauthorizedException('user company not found');
     return this.sessao(usuario, empresa);
   }
 
@@ -186,7 +186,7 @@ export class AuthService {
 
   private async discoveryDoc(): Promise<DiscoveryDoc> {
     if (!this.configurado || !this.issuerValido) {
-      throw new UnauthorizedException('SSO não configurado (AUTHENTIK_*)');
+      throw new UnauthorizedException('SSO not configured (AUTHENTIK_*)');
     }
     const agora = Date.now();
     if (this.discovery && this.discovery.expira > agora && this.discovery.doc) {
@@ -218,7 +218,7 @@ export class AuthService {
         .toLowerCase()
         .replace(/[^a-z0-9]+/g, '-')
         .replace(/(^-|-$)/g, '')
-        .slice(0, 50) || 'loja'
+        .slice(0, 50) || 'store'
     );
   }
 }

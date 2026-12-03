@@ -1,23 +1,23 @@
 #!/usr/bin/env python3
-"""Consolida paradas de MÚLTIPLAS corridas de uma linha/sentido/via.
+"""Consolidates stops from MULTIPLE runs of a line/direction/variant.
 
-Cada track cru tem paradas detectadas pelo ingestar_track; com N corridas, as
-paradas precisam virar um registro canônico: clusters entre corridas por
-proximidade + frequência de aparição (confiança) + ordenação ao longo do
-corredor (projeção na espinha = traçado da corrida mais longa).
+Each raw track has stops detected by ingestar_track; with N runs, the
+stops must become a canonical record: clusters across runs by
+proximity + frequency of appearance (confidence) + ordering along the
+corridor (projection onto spine = longest run's trace).
 
-Uso:
+Usage:
   consolidar_paradas.py tracks/raw/*.gpx --check
   consolidar_paradas.py tracks/raw/2026-*_cravinhos_ida_A*.gpx
   consolidar_paradas.py tracks/raw/*.gpx --linha cravinhos --sentido ida \
       --exportar-onibus ../../onibus/site
 
-Saída: tracks/processados/consolidado_<linha>_<sentido>[_via].geojson —
-tracado (espinha) + paradas consolidadas (props: confianca, corridas,
-duracao_media_s). O --exportar-onibus REESCREVE o geo/<linha>.geojson do site
-com o consolidado (é o produto final da fase 3).
+Output: tracks/processados/consolidado_<linha>_<sentido>[_via].geojson —
+trace (spine) + consolidated stops (props: confianca, corridas,
+duracao_media_s). The --exportar-onibus REWRITES geo/<linha>.geojson on the site
+with the consolidated version (final product of phase 3).
 
-Exit codes: 0 ok · 2 uso/pré-requisito · 3 erro de processamento.
+Exit codes: 0 ok · 2 usage/prerequisite · 3 processing error.
 """
 
 from __future__ import annotations
@@ -32,12 +32,12 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from ingestar_track import _defaults_do_nome, _detectar_paradas, _limpar, _stats  # noqa: E402
 from lib.geo import feature_linha, feature_ponto, fc, haversine, parse_gpx  # noqa: E402
 
-RAIO_CLUSTER_M = 120.0     # paradas de corridas diferentes a <120 m = a mesma
-MIN_CORRIDAS = 1           # aparece em ≥1 corrida (confiança escala com N)
+RAIO_CLUSTER_M = 120.0     # stops from different runs <120 m apart = same stop
+MIN_CORRIDAS = 1           # appears in ≥1 run (confidence scales with N)
 
 
 def _corridas(arquivos: list[Path]) -> list[dict]:
-    """Parseia cada GPX → {nome, pontos, paradas, stats}."""
+    """Parses each GPX → {nome, pontos, paradas, stats}."""
     out = []
     for arq in arquivos:
         pontos = _limpar(parse_gpx(str(arq)))
@@ -52,12 +52,12 @@ def _corridas(arquivos: list[Path]) -> list[dict]:
 
 
 def _espinha(corridas: list[dict]) -> list[dict]:
-    """A corrida com maior distância define a espinha de ordenação."""
+    """The run with the longest distance defines the sorting spine."""
     return max(corridas, key=lambda c: c["stats"]["distancia_km"])["pontos"]
 
 
 def _dist_ao_longo(espinha: list[dict], lat: float, lon: float) -> float:
-    """Distância acumulada (m) na espinha do ponto mais próximo a (lat,lon)."""
+    """Accumulated distance (m) along the spine of the point closest to (lat,lon)."""
     alvo = {"lat": lat, "lon": lon}
     melhor_i, melhor_d = 0, float("inf")
     acumulado = 0.0
@@ -67,7 +67,7 @@ def _dist_ao_longo(espinha: list[dict], lat: float, lon: float) -> float:
         if d < melhor_d:
             melhor_d, melhor_i, melhor_acum = d, i, acumulado
         acumulado += haversine(p, espinha[i + 1]) if i + 1 < len(espinha) else 0.0
-    # interpola até o ponto seguinte p/ refinar
+    # interpolate up to next point to refine
     if melhor_i + 1 < len(espinha):
         seg = haversine(espinha[melhor_i], espinha[melhor_i + 1])
         if seg > 1:
@@ -77,7 +77,7 @@ def _dist_ao_longo(espinha: list[dict], lat: float, lon: float) -> float:
 
 
 def consolidar(corridas: list[dict]) -> tuple[list[dict], list[dict]]:
-    """Clusteriza as paradas de todas as corridas (single-linkage no raio)."""
+    """Clusters stops from all runs (single-linkage within radius)."""
     todas = []  # (corrida_idx, parada)
     for ci, c in enumerate(corridas):
         for p in c["paradas"]:
@@ -126,19 +126,19 @@ def _nome_saida(linha: str, sentido: str, via: str | None) -> str:
 
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    ap.add_argument("gpx", nargs="+", help="GPXs das corridas da mesma linha/sentido/via")
-    ap.add_argument("--check", action="store_true", help="processa e reporta, nada escrito")
-    ap.add_argument("--linha", help="default: do nome do 1º arquivo")
-    ap.add_argument("--sentido", choices=["ida", "volta"], help="default: do nome")
-    ap.add_argument("--via", choices=["A", "B"], help="default: do nome")
+    ap.add_argument("gpx", nargs="+", help="GPX files of runs for the same line/direction/variant")
+    ap.add_argument("--check", action="store_true", help="process and report, nothing written")
+    ap.add_argument("--linha", help="default: from 1st file name")
+    ap.add_argument("--sentido", choices=["ida", "volta"], help="default: from name")
+    ap.add_argument("--via", choices=["A", "B"], help="default: from name")
     ap.add_argument("--exportar-onibus", metavar="SITE_DIR",
-                    help="reescreve SITE_DIR/geo/<linha>.geojson com o consolidado")
+                    help="rewrites SITE_DIR/geo/<linha>.geojson with the consolidated data")
     args = ap.parse_args()
 
     arquivos = [Path(a) for a in args.gpx]
     faltando = [str(a) for a in arquivos if not a.is_file()]
     if faltando:
-        print(f"✗ não achei: {faltando}")
+        print(f"✗ not found: {faltando}")
         return 2
 
     linha_def, sentido_def, via_def = _defaults_do_nome(arquivos[0])
@@ -146,28 +146,28 @@ def main() -> int:
     sentido = args.sentido or sentido_def
     via = args.via or via_def
     if not linha or not sentido:
-        print("✗ preciso de --linha e --sentido (ou nome de arquivo na convenção)")
+        print("✗ --linha and --sentido required (or filename following convention)")
         return 2
 
-    print(f"PLANO — consolidação {linha}/{sentido}" + (f"/via {via}" if via else ""))
-    print(f"  corridas: {len(arquivos)} · cluster ≤ {RAIO_CLUSTER_M:.0f} m · espinha = maior traçado")
+    print(f"PLAN — consolidating {linha}/{sentido}" + (f"/via {via}" if via else ""))
+    print(f"  runs: {len(arquivos)} · cluster ≤ {RAIO_CLUSTER_M:.0f} m · spine = longest trace")
 
     try:
         corridas = _corridas(arquivos)
         paradas, espinha = consolidar(corridas)
-    except Exception as exc:  # GpxError e derivados — nada engolido, reporta e sai 3
-        print(f"✗ processamento falhou: {exc}")
+    except Exception as exc:  # GpxError and derivatives — caught, reported, exits 3
+        print(f"✗ processing failed: {exc}")
         return 3
 
     for c in corridas:
-        print(f"  {c['nome']}: {len(c['paradas'])} paradas · {c['stats']['distancia_km']} km")
-    print(f"→ {len(paradas)} paradas consolidadas:")
+        print(f"  {c['nome']}: {len(c['paradas'])} stops · {c['stats']['distancia_km']} km")
+    print(f"→ {len(paradas)} consolidated stops:")
     for p in paradas:
-        print(f"  #{p['ordem']:02d} km {p['ordem_km']:>5} · {p['corridas']}/{len(corridas)} corridas "
+        print(f"  #{p['ordem']:02d} km {p['ordem_km']:>5} · {p['corridas']}/{len(corridas)} runs "
               f"(conf. {p['confianca']:.2f}) · ~{p['duracao_media_s']}s")
 
     if args.check:
-        print("✓ --check: nada escrito")
+        print("✓ --check: nothing written")
         return 0
 
     features = [feature_ponto(p["lat"], p["lon"],
@@ -179,7 +179,7 @@ def main() -> int:
             [[round(p["lon"], 6), round(p["lat"], 6)] for p in espinha],
             {"tipo": "tracado", "sentido": sentido, "via": via,
              "rotulo": sentido + (f" · via {via}" if via else ""),
-             "fonte": f"consolidado de {len(corridas)} corridas"}))
+             "fonte": f"consolidated from {len(corridas)} runs"}))
 
     doc = fc(features, {"linha": linha, "consolidado": True,
                         "corridas": len(corridas),
@@ -192,13 +192,13 @@ def main() -> int:
         geo.mkdir(parents=True, exist_ok=True)
         destino = geo / f"{linha}.geojson"
         destino.write_text(json.dumps(doc, ensure_ascii=False), encoding="utf-8")
-        print(f"✓ site atualizado → {destino} (REESCRITO com o consolidado)")
+        print(f"✓ site updated → {destino} (REWRITTEN with consolidated data)")
 
     saida_dir = arquivos[0].parents[1] / "processados" if arquivos[0].parent.name == "raw" else arquivos[0].parent
     saida_dir.mkdir(parents=True, exist_ok=True)
     saida = saida_dir / _nome_saida(linha, sentido, via)
     saida.write_text(json.dumps(doc, ensure_ascii=False), encoding="utf-8")
-    print(f"✓ GeoJSON consolidado → {saida}")
+    print(f"✓ consolidated GeoJSON → {saida}")
     return 0
 
 

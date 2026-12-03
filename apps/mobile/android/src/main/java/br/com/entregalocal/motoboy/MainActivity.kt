@@ -51,12 +51,12 @@ import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import kotlin.math.roundToInt
 
-// ---- paleta (dark) — cores do badge seguem a spec de estados do §5 ----
+// ---- palette (dark) — badge colors follow the §5 state spec ----
 
-private val CorParado = Color(0xFF9E9E9E) // cinza
-private val CorEmMovimento = Color(0xFF4FC3F7) // azul
-private val CorAoVivo = Color(0xFF81C784) // verde
-private val CorReserva = Color(0xFFFFB74D) // laranja
+private val CorParado = Color(0xFF9E9E9E) // gray
+private val CorEmMovimento = Color(0xFF4FC3F7) // blue
+private val CorAoVivo = Color(0xFF81C784) // green
+private val CorReserva = Color(0xFFFFB74D) // orange
 private val CorTextoSuave = Color(0xFF9AA4AD)
 
 private val EsquemaEscuro = darkColorScheme(
@@ -71,17 +71,17 @@ private val EsquemaEscuro = darkColorScheme(
 
 class MainActivity : ComponentActivity() {
 
-    // Fluxo de permissões via ActivityResult (mesma semântica do
-    // ActivityCompat.requestPermissions, sem request code manual).
+    // Permission flow via ActivityResult (same semantics as
+    // ActivityCompat.requestPermissions, without a manual request code).
     private val pedidorPermissoes = registerForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions(),
     ) { concessoes ->
         if (concessoes.values.all { it }) {
-            TrackingBus.log("permissões concedidas — iniciando serviço de jornada")
+            TrackingBus.log("permissions granted — starting shift service")
             iniciarServicoJornada()
         } else {
             val negadas = concessoes.filterValues { !it }.keys.joinToString { it.substringAfterLast('.') }
-            TrackingBus.log("permissões NEGADAS ($negadas) — jornada não iniciada")
+            TrackingBus.log("permissions DENIED ($negadas) — shift not started")
         }
     }
 
@@ -100,10 +100,10 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    // ---- permissões do rastreio (§5) ----
+    // ---- tracking permissions (§5) ----
 
-    /** FINE+COARSE p/ Fused/Geofence; ACTIVITY_RECOGNITION (29+) liga o GPS pelo
-     *  movimento; POST_NOTIFICATIONS (33+) p/ a notificação do foreground service. */
+    /** FINE+COARSE for Fused/Geofence; ACTIVITY_RECOGNITION (29+) enables GPS on
+     *  motion; POST_NOTIFICATIONS (33+) for the foreground service notification. */
     private fun permissoesNecessarias(): List<String> = buildList {
         add(Manifest.permission.ACCESS_FINE_LOCATION)
         add(Manifest.permission.ACCESS_COARSE_LOCATION)
@@ -117,12 +117,12 @@ class MainActivity : ComponentActivity() {
         if (pendentes.isEmpty()) {
             iniciarServicoJornada()
         } else {
-            TrackingBus.log("pedindo permissões: ${pendentes.joinToString { it.substringAfterLast('.') }}")
+            TrackingBus.log("requesting permissions: ${pendentes.joinToString { it.substringAfterLast('.') }}")
             pedidorPermissoes.launch(pendentes.toTypedArray())
         }
     }
 
-    // ---- controle do serviço (sem simulação — fonte real de eventos) ----
+    // ---- service control (no simulation — real event source) ----
 
     private fun iniciarServicoJornada() {
         val intencao = Intent(this, TrackingForegroundService::class.java)
@@ -130,26 +130,26 @@ class MainActivity : ComponentActivity() {
         ContextCompat.startForegroundService(this, intencao)
     }
 
-    /** Encerra via stopService: o onDestroy do serviço aplica JornadaEncerrada
-     *  (último EnviarBatch) e desarma GPS/geofences/activity. */
+    /** Stops via stopService: the service's onDestroy applies JornadaEncerrada
+     *  (final EnviarBatch) and disarms GPS/geofences/activity. */
     private fun encerrarJornada() {
         stopService(Intent(this, TrackingForegroundService::class.java))
     }
 
-    /** Botões de teste: forçam na policy eventos que no dia a dia chegam de
-     *  geofence/activity/push. Só têm efeito com a jornada ativa. */
+    /** Test buttons: force events on the policy that normally arrive from
+     *  geofence/activity/push. Only take effect while the shift is active. */
     private fun enviarEventoDebug(acao: String) {
         if (!TrackingBus.state.value.jornadaAtiva) {
-            TrackingBus.log("evento debug ignorado — jornada não está ativa")
+            TrackingBus.log("debug event ignored — shift is not active")
             return
         }
         startService(Intent(this, TrackingForegroundService::class.java).setAction(acao))
     }
 }
 
-// ---- mocks (apenas exibição; a lista REAL de paradas vem com login/rota) ----
+// ---- mocks (display only; the REAL stop list comes with login/route) ----
 
-/** Parada da rota para exibição; status avança só localmente ("pendente|chegou|entregue"). */
+/** Route stop for display; status advances locally only ("pendente|chegou|entregue"). */
 private data class ParadaMock(
     val ordem: Int,
     val cliente: String,
@@ -158,7 +158,7 @@ private data class ParadaMock(
     val status: String,
 )
 
-/** Rota mock com endereços plausíveis de Cravinhos/SP — dados falsos, só para a UI. */
+/** Mock route with plausible Cravinhos/SP addresses — fake data, UI only. */
 private fun paradasMockCravinhos(): List<ParadaMock> = listOf(
     ParadaMock(1, "Padaria Pão Quente", "Rua Barão do Rio Branco, 122 · Centro", 6, "pendente"),
     ParadaMock(2, "Farmácia Vida", "Av. Francisca de Azevedo, 455 · Centro", 9, "pendente"),
@@ -167,7 +167,7 @@ private fun paradasMockCravinhos(): List<ParadaMock> = listOf(
     ParadaMock(5, "Auto Peças Cravinhos", "Av. dos Trabalhadores, 1200 · Parque Industrial", 23, "pendente"),
 )
 
-// ---- tela principal ----
+// ---- main screen ----
 
 @Composable
 private fun TelaJornada(
@@ -175,8 +175,8 @@ private fun TelaJornada(
     aoEncerrar: () -> Unit,
     aoEventoDebug: (String) -> Unit,
 ) {
-    // Estado REAL vindo do serviço: a TrackingPolicy roda no
-    // TrackingForegroundService e publica no TrackingBus — a UI só observa.
+    // REAL state coming from the service: TrackingPolicy runs inside
+    // TrackingForegroundService and publishes to TrackingBus — the UI only observes.
     val ui by TrackingBus.state.collectAsState()
 
     var paradas by remember { mutableStateOf(paradasMockCravinhos()) }
@@ -193,13 +193,13 @@ private fun TelaJornada(
                 onClick = { if (ui.jornadaAtiva) aoEncerrar() else aoIniciar() },
                 modifier = Modifier.fillMaxWidth(),
             ) {
-                Text(if (ui.jornadaAtiva) "Encerrar jornada" else "Iniciar jornada")
+                Text(if (ui.jornadaAtiva) "End shift" else "Start shift")
             }
         }
 
         item {
             Text(
-                "Eventos forçados (debug) — os reais vêm de geofence/activity/bateria",
+                "Forced events (debug) — real ones come from geofence/activity/battery",
                 style = MaterialTheme.typography.titleSmall,
                 color = CorTextoSuave,
             )
@@ -207,17 +207,17 @@ private fun TelaJornada(
         item {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    BotaoDebug("Ao vivo 90s", Modifier.weight(1f), ui.jornadaAtiva) {
-                        // TODO(fase 2): ao vivo chega por push do dashboard, não por botão
+                    BotaoDebug("Live 90s", Modifier.weight(1f), ui.jornadaAtiva) {
+                        // TODO(phase 2): live mode arrives via dashboard push, not a button
                         aoEventoDebug(TrackingForegroundService.ACAO_EVENTO_AO_VIVO)
                     }
                     Spacer(Modifier.weight(1f))
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    BotaoDebug("Cheguei (debug)", Modifier.weight(1f), ui.jornadaAtiva) {
+                    BotaoDebug("Arrived (debug)", Modifier.weight(1f), ui.jornadaAtiva) {
                         aoEventoDebug(TrackingForegroundService.ACAO_EVENTO_CHEGOU)
                     }
-                    BotaoDebug("Sai (debug)", Modifier.weight(1f), ui.jornadaAtiva) {
+                    BotaoDebug("Left (debug)", Modifier.weight(1f), ui.jornadaAtiva) {
                         aoEventoDebug(TrackingForegroundService.ACAO_EVENTO_SAIU)
                     }
                 }
@@ -225,7 +225,7 @@ private fun TelaJornada(
         }
 
         item {
-            Text("Paradas de hoje", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+            Text("Today's stops", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
         }
         items(paradas) { parada ->
             CardParada(
@@ -234,7 +234,7 @@ private fun TelaJornada(
                     paradas = paradas.map {
                         if (it.ordem == parada.ordem && it.status == "pendente") it.copy(status = "chegou") else it
                     }
-                    // o mesmo evento que o geofence dispara sozinho (raio 100 m)
+                    // same event that geofence fires automatically (100 m radius)
                     aoEventoDebug(TrackingForegroundService.ACAO_EVENTO_CHEGOU)
                 },
                 onEntregue = {
@@ -246,12 +246,12 @@ private fun TelaJornada(
         }
 
         item {
-            Text("Log da policy", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+            Text("Policy log", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
         }
         if (ui.log.isEmpty()) {
             item {
                 Text(
-                    "Nenhum evento aplicado — toque em \"Iniciar jornada\".",
+                    "No events applied — tap \"Start shift\".",
                     style = MaterialTheme.typography.bodySmall,
                     color = CorTextoSuave,
                 )
@@ -269,7 +269,7 @@ private fun TelaJornada(
     }
 }
 
-// ---- componentes ----
+// ---- components ----
 
 @Composable
 private fun CabecalhoJornada(
@@ -282,14 +282,14 @@ private fun CabecalhoJornada(
     val config = TRACKING_CONFIGS[estado]
     val descricaoGps = config
         ?.let { c ->
-            "GPS ligado · 1 ponto/${c.timeIntervalS}s · ${c.accuracy}" +
-                if (c.uploadImediato) " · upload imediato" else ""
+            "GPS on · 1 point/${c.timeIntervalS}s · ${c.accuracy}" +
+                if (c.uploadImediato) " · immediate upload" else ""
         }
-        ?: "GPS desligado · geofence cuida da chegada"
+        ?: "GPS off · geofence handles arrival"
 
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Text(
-            "Jornada de hoje",
+            "Today's shift",
             style = MaterialTheme.typography.headlineSmall,
             fontWeight = FontWeight.Bold,
         )
@@ -305,13 +305,13 @@ private fun CabecalhoJornada(
             }
             val bateriaPct = bateria?.let { (it * 100).roundToInt() }?.toString() ?: "--"
             Text(
-                "Bateria $bateriaPct%" + if (emReserva) " · reserva" else "",
+                "Battery $bateriaPct%" + if (emReserva) " · reserve" else "",
                 style = MaterialTheme.typography.bodySmall,
                 color = if (emReserva) CorReserva else CorTextoSuave,
             )
             if (aoVivoAteMs > 0 && estado == TrackingState.AO_VIVO) {
                 Text(
-                    "até ${horaDe(aoVivoAteMs)}",
+                    "until ${horaDe(aoVivoAteMs)}",
                     style = MaterialTheme.typography.bodySmall,
                     color = CorAoVivo,
                 )
@@ -319,7 +319,7 @@ private fun CabecalhoJornada(
         }
         Text(descricaoGps, style = MaterialTheme.typography.bodySmall, color = CorTextoSuave)
         Text(
-            "$pontosNaFila pontos na fila",
+            "$pontosNaFila points in queue",
             style = MaterialTheme.typography.bodyMedium,
             fontWeight = FontWeight.SemiBold,
         )
@@ -356,8 +356,8 @@ private fun CardParada(parada: ParadaMock, onCheguei: () -> Unit, onEntregue: ()
             }
             Spacer(Modifier.width(10.dp))
             when (parada.status) {
-                "pendente" -> Button(onClick = onCheguei) { Text("Cheguei") }
-                "chegou" -> Button(onClick = onEntregue) { Text("Entregue") }
+                "pendente" -> Button(onClick = onCheguei) { Text("Arrived") }
+                "chegou" -> Button(onClick = onEntregue) { Text("Delivered") }
                 else -> Text("✓", color = CorAoVivo, fontWeight = FontWeight.Bold, fontSize = 18.sp)
             }
         }
@@ -374,10 +374,10 @@ private fun corDoEstado(estado: TrackingState): Color = when (estado) {
 }
 
 private fun nomeEstado(estado: TrackingState): String = when (estado) {
-    TrackingState.PARADO -> "PARADO"
-    TrackingState.EM_MOVIMENTO -> "EM MOVIMENTO"
-    TrackingState.AO_VIVO -> "AO VIVO"
-    TrackingState.RESERVA -> "RESERVA"
+    TrackingState.PARADO -> "STOPPED"
+    TrackingState.EM_MOVIMENTO -> "MOVING"
+    TrackingState.AO_VIVO -> "LIVE"
+    TrackingState.RESERVA -> "RESERVE"
 }
 
 private val formatoHora = DateTimeFormatter.ofPattern("HH:mm:ss").withZone(ZoneId.systemDefault())

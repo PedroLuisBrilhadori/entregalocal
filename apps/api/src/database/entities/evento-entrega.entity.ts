@@ -13,11 +13,11 @@ export type EventoTipo =
   | 'atribuido'
   | 'coletado'
   | 'a_caminho'
-  | 'chegou' // detectado por geofence
+  | 'chegou' // detected by geofence
   | 'entregue'
   | 'falhou';
 
-/** Trilha de auditoria do ciclo de vida (e comprovantes depois). */
+/** Lifecycle audit trail (and proofs later). */
 @Entity('evento_entregas')
 @Index(['pedidoId', 'em'])
 export class EventoEntrega {
@@ -43,7 +43,7 @@ export class EventoEntrega {
   @Column({ type: 'double precision', nullable: true })
   lon?: number | null;
 
-  /** payload livre (motivo de falha, id de foto, …) */
+  /** free payload (failure reason, photo id, etc.) */
   @Column({ type: 'jsonb', nullable: true })
   payload?: Record<string, unknown> | null;
 }

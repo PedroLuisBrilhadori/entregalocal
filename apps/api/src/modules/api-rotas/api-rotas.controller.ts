@@ -33,10 +33,10 @@ class GeocodeQuery {
 }
 
 /**
- * PRODUTO: Routing-as-a-Service — mapa + roteamento + TSP de Cravinhos via
- * API paga por uso (docs/api-rotas.md). Autenticação: X-API-Key (mesma
- * chave da integração de pedidos), rate limit 60/min, uso contabilizado
- * por chamada em ApiKey.usosTotal (faturamento na fase 2).
+ * PRODUCT: Routing-as-a-Service — map + routing + Cravinhos TSP via
+ * pay-per-use API (docs/api-rotas.md). Authentication: X-API-Key (same
+ * key as order integration), rate limit 60/min, usage accounted
+ * per call in ApiKey.usosTotal (billing in phase 2).
  */
 @UseGuards(ApiKeyGuard)
 @Controller('api/v1')
@@ -49,9 +49,9 @@ export class ApiRotasController {
     private readonly chaves: Repository<ApiKey>,
   ) {}
 
-  /** conta a chamada (fire-and-forget) para o faturamento por uso */
+  /** counts the call (fire-and-forget) for usage billing */
   private contar(req: RequisicaoComEmpresa, custo = 1): void {
-    this.rate.permitir(req.apiKeyId ?? 'sem-chave', custo);
+    this.rate.permitir(req.apiKeyId ?? 'no-key', custo);
     if (req.apiKeyId) {
       void this.chaves
         .createQueryBuilder()

@@ -1,17 +1,17 @@
 import { useEffect, useSyncExternalStore } from 'react';
 
 // ---------------------------------------------------------------------------
-// Sessão — autenticação via SSO/Authentik (OIDC), sem senha no front:
-//   GET  {API_URL}/auth/sso/login     → 302 para o Authentik
-//   GET  {API_URL}/auth/sso/callback  → backend troca o code, cria loja+
-//                                       usuário no 1º login, emite JWT e
-//                                       redireciona p/ {WEB_URL}/auth-callback?token=<jwt>
-//                                       (erro: /auth-callback?erro=<mensagem>)
+// Session — authentication via SSO/Authentik (OIDC), no frontend password:
+//   GET  {API_URL}/auth/sso/login     → 302 to Authentik
+//   GET  {API_URL}/auth/sso/callback  → backend exchanges code, creates store +
+//                                       user on 1st login, issues JWT and
+//                                       redirects to {WEB_URL}/auth-callback?token=<jwt>
+//                                       (error: /auth-callback?erro=<message>)
 //   GET  /auth/me (Bearer)            → { usuario, empresa }
 //
-// Módulo autocontido de propósito: client.ts importa daqui os getters
-// `tokenAtual`/`empresaAtiva`; se este arquivo importasse o `request` do
-// client, teríamos um ciclo de módulos. O helper de HTTP é pequeno e vive aqui.
+// Purpose-built self-contained module: client.ts imports getters
+// `tokenAtual`/`empresaAtiva` from here; if this file imported `request` from
+// client, we'd have a module cycle. The HTTP helper is small and lives here.
 // ---------------------------------------------------------------------------
 
 export interface Usuario {
@@ -26,7 +26,7 @@ export interface Empresa {
   slug: string;
 }
 
-/** `{ usuario, empresa }` — o que fica persistido em `el_me`. */
+/** `{ usuario, empresa }` — persisted in `el_me`. */
 export interface SessaoMe {
   usuario: Usuario;
   empresa: Empresa;
@@ -35,16 +35,16 @@ export interface SessaoMe {
 const KEY_TOKEN = 'el_token';
 const KEY_ME = 'el_me';
 
-// Mesma fórmula do client.ts (duplicada aqui de propósito — ver nota no topo).
+// Same formula as client.ts (intentionally duplicated — see note at top).
 const API_URL = import.meta.env.VITE_API_URL ?? 'http://localhost:3000';
 
-/** Início do fluxo SSO — redirect completo do navegador (não fetch): o
- *  backend responde 302 para o Authentik. */
+/** Start of SSO flow — full browser redirect (not fetch): backend responds
+ *  302 to Authentik. */
 export const SSO_LOGIN_URL = `${API_URL}/auth/sso/login`;
 
-/** Erro da API com status HTTP (`0` = rede/API offline) — permite distinguir,
- *  por exemplo, 401 (sessão inválida) de API fora do ar. `message` já vem
- *  limpa, sem prefixo de path, porque vai direto pro card de login/callback. */
+/** API error with HTTP status (`0` = network/API offline) — allows distinguishing,
+ *  for example, 401 (invalid session) from offline API. `message` arrives clean,
+ *  without path prefix, because it goes straight to the login/callback card. */
 export class ApiError extends Error {
   readonly status: number;
 
@@ -56,9 +56,9 @@ export class ApiError extends Error {
 }
 
 // ---------------------------------------------------------------------------
-// Store da sessão: snapshot em memória + espelho no localStorage. O snapshot
-// é referência estável entre notificações (troca só em salvar/sair), o que
-// torna o uso com useSyncExternalStore seguro.
+// Session store: memory snapshot + localStorage mirror. The snapshot
+// is a stable reference between notifications (changes only on save/logout),
+// making use with useSyncExternalStore safe.
 // ---------------------------------------------------------------------------
 
 interface Sessao extends SessaoMe {
@@ -72,15 +72,15 @@ function lerMe(): SessaoMe | null {
     const me = JSON.parse(bruto) as SessaoMe;
     return me.usuario && me.empresa ? me : null;
   } catch {
-    return null; // JSON corrompido → sessão não vale
+    return null; // Corrupted JSON → session invalid
   }
 }
 
 let sessaoAtual: Sessao | null = (() => {
   const token = localStorage.getItem(KEY_TOKEN);
   const me = lerMe();
-  // token sem me = sessão pela metade: fica null aqui (modo demo) e é
-  // validada com GET /auth/me na carga do app (useValidarSessaoNaCarga).
+  // token without me = half session: stays null here (demo mode) and is
+  // validated with GET /auth/me on app load (useValidarSessaoNaCarga).
   return token && me ? { token, ...me } : null;
 })();
 
@@ -101,8 +101,8 @@ function snapshot(): Sessao | null {
   return sessaoAtual;
 }
 
-/** Persiste a sessão (token do SSO validado por me() na callback, ou me()
- *  confirmado na carga do app). */
+/** Persists session (SSO token validated by me() in callback, or me()
+ *  confirmed on app load). */
 export function salvarSessao(token: string, me: SessaoMe): void {
   localStorage.setItem(KEY_TOKEN, token);
   localStorage.setItem(KEY_ME, JSON.stringify(me));
@@ -110,7 +110,7 @@ export function salvarSessao(token: string, me: SessaoMe): void {
   notificar();
 }
 
-/** Limpa a sessão (storage + memória) e volta ao modo demonstração. */
+/** Clears session (storage + memory) and returns to demo mode. */
 export function sair(): void {
   localStorage.removeItem(KEY_TOKEN);
   localStorage.removeItem(KEY_ME);
@@ -118,14 +118,14 @@ export function sair(): void {
   notificar();
 }
 
-/** Token da sessão, lido na hora da chamada (client.ts injeta no header). */
+/** Session token, read at call time (client.ts injects in header). */
 export function tokenAtual(): string | null {
   return sessaoAtual?.token ?? null;
 }
 
-/** id da empresa da sessão logada, ou null no modo demonstração (o client
- *  completa com EMPRESA_DEMO_ID). Consultado na hora da chamada, nunca em
- *  carga de módulo — a sessão pode mudar a qualquer momento na vida da aba. */
+/** ID of logged-in session company, or null in demo mode (client completes
+ *  with EMPRESA_DEMO_ID). Queried at call time, never at module load —
+ *  session can change at any time during tab lifetime. */
 export function empresaAtiva(): string | null {
   return sessaoAtual?.empresa.id ?? null;
 }
@@ -138,8 +138,8 @@ export interface SessaoHook {
   sair: () => void;
 }
 
-/** Sessão reativa: componentes que usam este hook re-renderizam ao
- *  entrar/sair (e as queryKeys que dependem da empresa se atualizam juntas). */
+/** Reactive session: components using this hook re-render on login/logout
+ *  (and queryKeys depending on company update together). */
 export function useSessao(): SessaoHook {
   const s = useSyncExternalStore(inscrever, snapshot, snapshot);
   return {
@@ -152,8 +152,8 @@ export function useSessao(): SessaoHook {
 }
 
 // ---------------------------------------------------------------------------
-// HTTP — mesmas convenções do client.ts (erro de rede vira mensagem amigável,
-// `message` do corpo da API vence), mas o erro é ApiError com status.
+// HTTP — same conventions as client.ts (network error becomes friendly message,
+// API body `message` wins), but error is ApiError with status.
 // ---------------------------------------------------------------------------
 
 async function requestAuth<T>(
@@ -174,7 +174,7 @@ async function requestAuth<T>(
     });
   } catch {
     throw new ApiError(
-      `API indisponível (${API_URL}) — verifique se apps/api está no ar`,
+      `API unavailable (${API_URL}) — check if apps/api is running`,
       0,
     );
   }
@@ -185,7 +185,7 @@ async function requestAuth<T>(
       const body = (await res.json()) as { message?: unknown };
       if (typeof body.message === 'string') detalhe = body.message;
     } catch {
-      // corpo não-JSON — mantém o status como detalhe
+      // Non-JSON body — keep status as detail
     }
     throw new ApiError(detalhe, res.status);
   }
@@ -193,18 +193,18 @@ async function requestAuth<T>(
   return (await res.json()) as T;
 }
 
-/** GET /auth/me — valida o token e devolve `{ usuario, empresa }`. Com
- *  `tokenOverride` valida um token que acabou de chegar (callback do SSO,
- *  ainda não salvo na sessão); sem argumento, usa o token da sessão. */
+/** GET /auth/me — validates token and returns `{ usuario, empresa }`. With
+ *  `tokenOverride`, validates a token that just arrived (SSO callback, not
+ *  yet saved in session); without argument, uses session token. */
 export function me(tokenOverride?: string): Promise<SessaoMe> {
   return requestAuth<SessaoMe>('/auth/me', undefined, tokenOverride);
 }
 
 /**
- * Validação na carga do app: existe `el_token` sem `el_me` (sessão pela
- * metade) → confirma com GET /auth/me. 401 → limpa o storage silenciosamente
- * e segue em modo demo. API offline → mantém o token (tenta de novo no
- * próximo load; enquanto isso, modo demo).
+ * Validation on app load: `el_token` exists without `el_me` (half session)
+ * → confirms with GET /auth/me. 401 → clears storage silently and continues
+ * in demo mode. API offline → keeps token (retries on next load; meanwhile,
+ * demo mode).
  */
 export function useValidarSessaoNaCarga(): void {
   useEffect(() => {

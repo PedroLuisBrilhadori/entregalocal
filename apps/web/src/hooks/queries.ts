@@ -5,19 +5,19 @@ import { mockEntregadores, mockPedidos, mockRotas } from '../api/mock';
 import type { CriarEntregadorDto, CriarPedidoDto, PlanejarLoteResultado } from '../api/types';
 
 /**
- * Hooks de leitura: `placeholderData` do mock para render instantânea e
- * fallback explícito (`data ?? mock`) quando a API falha/offline — a UI nunca
- * quebra sem backend. `retry: false` para cair no mock rápido (piloto roda
- * muito tempo sem API no ar).
+ * Reading hooks: mock `placeholderData` for instant render and explicit
+ * fallback (`data ?? mock`) when API fails/offline — UI never breaks without
+ * backend. `retry: false` to fall back to mock fast (pilot runs long without
+ * API).
  *
- * O mock só se aplica ao MODO DEMO (empresa demo, sem login): logado com
- * conta real, dados falsos na tela seria enganoso — offline fica lista vazia
- * + aviso. A empresa da sessão entra na queryKey para o cache não vazar
- * entre contas (entrar/sair troca a chave e refaz as queries).
+ * Mock only applies to DEMO MODE (demo company, no login): logged in with
+ * real account, fake data on screen would be misleading — offline becomes
+ * empty list + notice. Session company enters queryKey so cache doesn't
+ * leak between accounts (login/logout changes key and refetches queries).
  */
 
-/** Empresa ativa via hook reativo — re-renderiza os hooks de dados quando a
- *  sessão muda (login/logout), atualizando queryKey e chamadas juntas. */
+/** Active company via reactive session hook — re-renders data hooks when
+ *  session changes (login/logout), updating queryKey and calls together. */
 function useEmpresaId(): string {
   return useSessao().empresa?.id ?? EMPRESA_DEMO_ID;
 }
@@ -54,8 +54,8 @@ export function useEntregadores() {
   };
 }
 
-/** Rotas de um dia (YYYY-MM-DD). Fallback mock é filtrado pela data — offline,
- *  dias diferentes de hoje ficam vazios (o mock só existe para "hoje"). */
+/** Routes for a day (YYYY-MM-DD). Mock fallback is filtered by date — offline,
+ *  days other than today are empty (mock only exists for "today"). */
 export function useRotas(data: string) {
   const empresaId = useEmpresaId();
   const demo = empresaId === EMPRESA_DEMO_ID;
@@ -73,8 +73,8 @@ export function useRotas(data: string) {
   };
 }
 
-/** Planeja 1 rota (`planejar`) ou um lote (`planejarLote`, 2+ entregadores) e
- *  normaliza o resultado para `PlanejarLoteResultado`. */
+/** Plans 1 route (`planejar`) or a batch (`planejarLote`, 2+ drivers) and
+ *  normalizes result to `PlanejarLoteResultado`. */
 export function usePlanejarRotas() {
   const queryClient = useQueryClient();
   const empresaId = useEmpresaId();
@@ -114,9 +114,9 @@ export function usePlanejarRotas() {
   });
 }
 
-/** Exclui a rota (DELETE /rotas/:id — pedidos das paradas voltam p/ 'criado')
- *  e refresca rotas + pedidos: os liberados reaparecem no modal de
- *  planejamento, que já filtra status 'criado'. */
+/** Deletes route (DELETE /rotas/:id — stop orders go back to 'criado')
+ *  and refreshes routes + orders: released ones reappear in planning modal,
+ *  which already filters 'criado' status. */
 export function useExcluirRota() {
   const queryClient = useQueryClient();
   return useMutation({
@@ -148,9 +148,9 @@ export function useCriarEntregador() {
   });
 }
 
-/** Acompanhamento público (link do cliente final): polling de 10s com
- *  placeholderData anterior — refetch não pisca a página. Sem fallback mock:
- *  pedidoId é real (veio do link), mock não faz sentido aqui. */
+/** Public tracking (end customer link): 10s polling with previous
+ *  placeholderData — refetch doesn't blink page. No mock fallback:
+ *  pedidoId is real (came from link), mock doesn't make sense here. */
 export function useAcompanharPedido(pedidoId: string) {
   return useQuery({
     queryKey: ['publico', 'acompanhar', pedidoId],

@@ -8,9 +8,9 @@ import { TelemetriaPonto } from '../../database/entities/telemetria-ponto.entity
 import { PublicoService } from './publico.service';
 
 /**
- * Unit tests do acompanhamento público: repositories TypeORM mockados com
- * jest.fn() — foco nas regras de privacidade da posição do motoboy (quem
- * vê o quê, concepção §5/LGPD) e no fail-soft da resposta.
+ * Unit tests for public tracking: TypeORM repositories mocked with
+ * jest.fn() — focus on motoboy position privacy rules (who
+ * sees what, design §5/LGPD) and response fail-soft.
  */
 
 const PEDIDO_ID = '10000000-0000-4000-8000-000000000001';
@@ -59,7 +59,7 @@ function pontoFresco(lat = -21.3403, lon = -47.7292): TelemetriaPonto {
     rotaId: null,
     lat,
     lon,
-    capturadoEm: new Date(Date.now() - 60 * 1000), // 1 min atrás
+    capturadoEm: new Date(Date.now() - 60 * 1000), // 1 min ago
     recebidoEm: new Date(),
   } as TelemetriaPonto;
 }
@@ -100,7 +100,7 @@ function criarService() {
   return { service, pedidos, eventos, paradas, entregadores, telemetria };
 }
 
-/** mocks padrão: pedido a_caminho com consentimento e ponto fresco */
+/** default mocks: a_caminho order with consent and fresh point */
 function cenarioCompleto(mocks: ReturnType<typeof criarService>) {
   mocks.pedidos.findOneBy.mockResolvedValue(pedidoBase());
   mocks.eventos.findOne.mockResolvedValue(null);
@@ -110,7 +110,7 @@ function cenarioCompleto(mocks: ReturnType<typeof criarService>) {
 }
 
 describe('PublicoService.acompanhar', () => {
-  it('a_caminho + consentimento + ponto fresco → posição do motoboy presente', async () => {
+  it('a_caminho + consent + fresh point → courier position present', async () => {
     const mocks = criarService();
     const ponto = pontoFresco();
     mocks.pedidos.findOneBy.mockResolvedValue(pedidoBase());
@@ -122,7 +122,7 @@ describe('PublicoService.acompanhar', () => {
     const dto = await mocks.service.acompanhar(PEDIDO_ID);
 
     expect(dto.pedidoId).toBe(PEDIDO_ID);
-    expect(dto.clientePrimeiroNome).toBe('Alzira'); // só o primeiro nome
+    expect(dto.clientePrimeiroNome).toBe('Alzira'); // first name only
     expect(dto.status).toBe('a_caminho');
     expect(dto.posicaoMotoboy).toEqual({
       lat: ponto.lat,
@@ -131,7 +131,7 @@ describe('PublicoService.acompanhar', () => {
     });
   });
 
-  it('ponto de telemetria velho (10 min) → posição null, resposta segue 200', async () => {
+  it('stale telemetry point (10 min) → position null, response remains 200', async () => {
     const mocks = criarService();
     cenarioCompleto(mocks);
     mocks.telemetria.findOne.mockResolvedValue({
@@ -142,11 +142,11 @@ describe('PublicoService.acompanhar', () => {
     const dto = await mocks.service.acompanhar(PEDIDO_ID);
 
     expect(dto.posicaoMotoboy).toBeNull();
-    expect(dto.status).toBe('a_caminho'); // fail-soft: o resto continua lá
+    expect(dto.status).toBe('a_caminho'); // fail-soft: the rest is still there
     expect(dto.etaMin).toBe(12);
   });
 
-  it('entregador sem consentimento → posição null e telemetria nem é consultada', async () => {
+  it('courier without consent → position null and telemetry is not even queried', async () => {
     const mocks = criarService();
     cenarioCompleto(mocks);
     mocks.entregadores.findOneBy.mockResolvedValue({
@@ -160,7 +160,7 @@ describe('PublicoService.acompanhar', () => {
     expect(mocks.telemetria.findOne).not.toHaveBeenCalled();
   });
 
-  it('status coletado → posição null mesmo com ponto fresco e consentimento', async () => {
+  it('coletado status → position null even with fresh point and consent', async () => {
     const mocks = criarService();
     cenarioCompleto(mocks);
     mocks.pedidos.findOneBy.mockResolvedValue(
@@ -175,7 +175,7 @@ describe('PublicoService.acompanhar', () => {
     expect(mocks.telemetria.findOne).not.toHaveBeenCalled();
   });
 
-  it('sem pontos de telemetria → posição null (fail-soft)', async () => {
+  it('no telemetry points → position null (fail-soft)', async () => {
     const mocks = criarService();
     cenarioCompleto(mocks);
     mocks.telemetria.findOne.mockResolvedValue(null);
@@ -185,11 +185,11 @@ describe('PublicoService.acompanhar', () => {
     expect(dto.posicaoMotoboy).toBeNull();
   });
 
-  it('etaMin e rotaStatus vêm da parada da rota de HOJE, não de rotas antigas', async () => {
+  it("etaMin and rotaStatus come from TODAY's route stop, not from old routes", async () => {
     const mocks = criarService();
     cenarioCompleto(mocks);
     mocks.paradas.find.mockResolvedValue([
-      parada(ONTEM, { etaMin: 99, ordem: 3 }), // rota de ontem: ignorar
+      parada(ONTEM, { etaMin: 99, ordem: 3 }), // yesterday's route: ignore
       parada(HOJE, { etaMin: 12, ordem: 2 }),
     ]);
 
@@ -199,7 +199,7 @@ describe('PublicoService.acompanhar', () => {
     expect(dto.rotaStatus).toBe('em_andamento');
   });
 
-  it('pedido sem parada em rota hoje → etaMin e rotaStatus null', async () => {
+  it('order with no route stop today → etaMin and rotaStatus null', async () => {
     const mocks = criarService();
     cenarioCompleto(mocks);
     mocks.paradas.find.mockResolvedValue([parada(ONTEM)]);
@@ -210,7 +210,7 @@ describe('PublicoService.acompanhar', () => {
     expect(dto.rotaStatus).toBeNull();
   });
 
-  it('parada de hoje com etaMin null → etaMin null (não inventa valor)', async () => {
+  it("today's stop with etaMin null → etaMin null (does not invent value)", async () => {
     const mocks = criarService();
     cenarioCompleto(mocks);
     mocks.paradas.find.mockResolvedValue([
@@ -222,7 +222,7 @@ describe('PublicoService.acompanhar', () => {
     expect(dto.etaMin).toBeNull();
   });
 
-  it('atualizadoEm = instante do último evento (não o createdAt)', async () => {
+  it('atualizadoEm = timestamp of the last event (not createdAt)', async () => {
     const mocks = criarService();
     cenarioCompleto(mocks);
     const em = new Date('2026-11-21T12:34:56Z');
@@ -237,7 +237,7 @@ describe('PublicoService.acompanhar', () => {
     expect(dto.atualizadoEm).toBe(em.toISOString());
   });
 
-  it('sem eventos → atualizadoEm cai no createdAt do pedido', async () => {
+  it('no events → atualizadoEm falls back to order createdAt', async () => {
     const mocks = criarService();
     cenarioCompleto(mocks);
     mocks.eventos.findOne.mockResolvedValue(null);
@@ -247,7 +247,7 @@ describe('PublicoService.acompanhar', () => {
     expect(dto.atualizadoEm).toBe('2026-11-21T12:00:00.000Z');
   });
 
-  it('pedido inexistente → NotFoundException (404)', async () => {
+  it('non-existent order → NotFoundException (404)', async () => {
     const mocks = criarService();
     mocks.pedidos.findOneBy.mockResolvedValue(null);
 
@@ -256,7 +256,7 @@ describe('PublicoService.acompanhar', () => {
     );
   });
 
-  it('a_caminho sem entregadorId → posição null sem consultar nada', async () => {
+  it('a_caminho without entregadorId → position null without querying anything', async () => {
     const mocks = criarService();
     cenarioCompleto(mocks);
     mocks.pedidos.findOneBy.mockResolvedValue(

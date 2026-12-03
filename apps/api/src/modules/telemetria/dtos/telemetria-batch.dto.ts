@@ -14,8 +14,8 @@ import {
 import { Type } from 'class-transformer';
 
 /**
- * Batch de telemetria — ÚNICO formato de entrada de pontos do app
- * (nunca request por ponto). Ver docs/concepcao.md §5.
+ * Telemetry batch — SOLE point ingestion format from the app
+ * (never single-point requests). See docs/concepcao.md §5.
  */
 export class PontoTelemetriaDto {
   @IsLatitude()
@@ -30,7 +30,7 @@ export class PontoTelemetriaDto {
   @IsOptional()
   velocidadeKmh?: number | null;
 
-  /** 0–1 (relatório de bateria por jornada) */
+  /** 0–1 (battery report per journey) */
   @IsNumber()
   @Min(0)
   @Max(1)
@@ -47,7 +47,7 @@ export class PontoTelemetriaDto {
   @IsOptional()
   estado?: string | null;
 
-  /** epoch ms do aparelho */
+  /** device epoch ms */
   @IsNumber()
   @Min(0)
   capturadoEm!: number;

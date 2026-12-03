@@ -10,22 +10,22 @@ import { OfflineNotice } from '../components/OfflineNotice';
 import { IconPackage, IconRotas, IconSol } from '../components/icons';
 
 const PLANO_LABEL: Record<PlanoTipo, string> = {
-  teste: 'Teste grátis',
-  diario: 'Diário',
-  semanal: 'Semanal',
-  mensal: 'Mensal',
+  teste: 'Free trial',
+  diario: 'Daily',
+  semanal: 'Weekly',
+  mensal: 'Monthly',
 };
 
-/** 'YYYY-MM-DDThh:mm...' → 'dd/mm/aaaa' (validade do plano). */
+/** 'YYYY-MM-DDThh:mm...' → 'mm/dd/yyyy' (plan validity). */
 function formatarData(iso: string): string {
   const [ano, mes, dia] = iso.slice(0, 10).split('-');
-  return dia && mes && ano ? `${dia}/${mes}/${ano}` : iso;
+  return dia && mes && ano ? `${mes}/${dia}/${ano}` : iso;
 }
 
 /**
- * Home do modo motorista (renderizada na rota index quando a conta é
- * 'motorista'): quem entrega para marketplaces abre o celular, fotografa o
- * lote e sai pro rua — plano, captura e o resumo do dia numa tela só.
+ * Driver mode home (rendered on index route when account is
+ * 'motorista'): marketplace couriers open their phone, photograph the
+ * batch and head out — plan, capture and day summary in a single screen.
  */
 export function MeuDiaPage() {
   const { usuario } = useSessao();
@@ -34,7 +34,7 @@ export function MeuDiaPage() {
   const { pedidos, offline } = usePedidos();
   const { rotas } = useRotas(hojeISO());
 
-  const primeiroNome = usuario?.nome.split(/\s+/)[0] ?? 'Motorista';
+  const primeiroNome = usuario?.nome.split(/\s+/)[0] ?? 'Driver';
   const pedidosHoje = pedidos.filter((p) => ehHoje(p.createdAt));
   const entreguesHoje = pedidosHoje.filter((p) => p.status === 'entregue').length;
   const rotaHoje = rotas[0];
@@ -43,15 +43,15 @@ export function MeuDiaPage() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-xl font-semibold tracking-tight text-slate-900">Meu dia</h1>
+        <h1 className="text-xl font-semibold tracking-tight text-slate-900">My day</h1>
         <p className="text-sm text-slate-500">
-          Bom trabalho, {primeiroNome} — fotografe o lote que o resto a gente monta.
+          Good work, {primeiroNome} — photograph the batch and we'll build the rest.
         </p>
       </div>
 
       <OfflineNotice show={offline} />
 
-      {/* plano da conta */}
+      {/* account plan */}
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-white px-5 py-4 shadow-sm ring-1 ring-slate-200">
         <div className="flex items-center gap-2.5">
           <span className="rounded-lg bg-teal-50 p-1.5 text-teal-700">
@@ -62,14 +62,14 @@ export function MeuDiaPage() {
               {PLANO_LABEL[modoPlano?.planoTipo ?? 'teste']}
               {modoPlano?.planoAtivo === false && (
                 <span className="ml-2 rounded-full bg-amber-50 px-2 py-0.5 text-[11px] font-semibold text-amber-800 ring-1 ring-inset ring-amber-500/30">
-                  expirado
+                  expired
                 </span>
               )}
             </p>
             <p className="text-xs text-slate-500">
               {modoPlano?.planoValidoAte
-                ? `válido até ${formatarData(modoPlano.planoValidoAte)}`
-                : 'piloto — sem data de vencimento'}
+                ? `valid until ${formatarData(modoPlano.planoValidoAte)}`
+                : 'pilot — no expiration date'}
             </p>
           </div>
         </div>
@@ -86,7 +86,7 @@ export function MeuDiaPage() {
                   : 'bg-white text-slate-600 ring-slate-200 hover:bg-slate-50'
               }`}
             >
-              Plano {PLANO_LABEL[tipo].toLowerCase()}
+              {PLANO_LABEL[tipo]} plan
             </button>
           ))}
         </div>
@@ -94,14 +94,14 @@ export function MeuDiaPage() {
 
       {modoOffline && (
         <p className="rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-800 ring-1 ring-inset ring-amber-500/30">
-          Não consegui falar com o servidor para ver seu plano — a captura abaixo continua funcionando.
+          Could not reach the server to check your plan — capture below continues to work.
         </p>
       )}
 
-      {/* coração da home: captura do lote por foto */}
+      {/* home heart: photo batch capture */}
       <CapturaFoto />
 
-      {/* resumo do dia */}
+      {/* day summary */}
       <div className="grid gap-4 sm:grid-cols-2">
         <Link
           to="/pedidos"
@@ -111,14 +111,13 @@ export function MeuDiaPage() {
             <span className="rounded-lg bg-teal-50 p-1.5 text-teal-700">
               <IconPackage className="h-4 w-4" />
             </span>
-            <span className="text-sm font-medium">Pedidos de hoje</span>
+            <span className="text-sm font-medium">Today's orders</span>
           </div>
           <p className="mt-3 text-3xl font-semibold tracking-tight text-slate-900">
             {pedidosHoje.length}
           </p>
           <p className="mt-1 text-xs text-slate-500">
-            {entreguesHoje} entregue{entreguesHoje === 1 ? '' : 's'} ·{' '}
-            {pedidosHoje.length - entreguesHoje} em aberto
+            {entreguesHoje} delivered · {pedidosHoje.length - entreguesHoje} pending
           </p>
         </Link>
 
@@ -130,7 +129,7 @@ export function MeuDiaPage() {
             <span className="rounded-lg bg-teal-50 p-1.5 text-teal-700">
               <IconRotas className="h-4 w-4" />
             </span>
-            <span className="text-sm font-medium">Rota de hoje</span>
+            <span className="text-sm font-medium">Today's route</span>
           </div>
           {rotaHoje ? (
             <>
@@ -138,15 +137,15 @@ export function MeuDiaPage() {
                 ~{rotaHoje.duracaoEstimadaMin} <span className="text-base font-medium">min</span>
               </p>
               <p className="mt-1 text-xs text-slate-500">
-                {rotaHoje.paradas.length} parada{rotaHoje.paradas.length === 1 ? '' : 's'} ·{' '}
-                {paradasFeitas} concluída{paradasFeitas === 1 ? '' : 's'}
+                {rotaHoje.paradas.length} stop{rotaHoje.paradas.length === 1 ? '' : 's'} ·{' '}
+                {paradasFeitas} completed
               </p>
             </>
           ) : (
             <>
-              <p className="mt-3 text-base font-semibold text-slate-400">Nenhuma rota ainda</p>
+              <p className="mt-3 text-base font-semibold text-slate-400">No route yet</p>
               <p className="mt-1 text-xs text-slate-500">
-                Fotografou o lote? A rota sai junto com os pedidos.
+                Photographed the batch? The route comes out along with the orders.
               </p>
             </>
           )}

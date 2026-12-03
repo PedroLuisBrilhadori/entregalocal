@@ -4,24 +4,24 @@ import Foundation
 import UIKit
 import shared
 
-// O CORAÇÃO NATIVO do iOS — espelho do `TrackingForegroundService.kt` Android.
-// Toda decisão de taxa/estado fica na `TrackingPolicy` do shared (KMP, pura,
-// testada em commonTest); este serviço só reporta eventos da plataforma e
-// executa os comandos emitidos. Ele NUNCA contorna a policy (concepção §5).
+// NATIVE HEART of iOS — mirror of Android `TrackingForegroundService.kt`.
+// All state/rate decisions live in shared `TrackingPolicy` (KMP, pure,
+// tested in commonTest); this service only reports platform events and
+// executes emitted commands. It NEVER bypasses the policy (design §5).
 //
-// Contrato de threads da policy ("single actor"): TODOS os onEvent acontecem
-// na main thread — delegate do CLLocationManager criado na main, updates do
-// CMMotionActivity entregues em .main, notificações de bateria em .main,
-// timers na main. Upload roda em fila utilitária (não toca a policy; resultados
-// voltam p/ main). `aplicarEvento` tem assert para pegar desvio.
+// Policy threading contract ("single actor"): ALL onEvent calls happen on
+// the main thread — CLLocationManager delegate created on main, CMMotionActivity
+// updates delivered on .main, battery notifications on .main, timers on main.
+// Upload runs on a utility queue (never touches the policy; results return to
+// main). `aplicarEvento` asserts this to catch violations.
 //
-// BATERIA (regra inegociável, §5): nenhum recurso extra — o GPS só fica ligado
-// nos estados com config (EM_MOVIMENTO/AO_VIVO/RESERVA, quem decide é a
-// policy); PARADO = stopUpdatingLocation + geofence (~grátis). desiredAccuracy
-// grossa (kCLLocationAccuracyHundredMeters) fora do ao_vivo permite fixes
-// celular/wifi, análogo ao BALANCED do Fused.
+// BATTERY (non-negotiable rule, §5): no extra features — GPS is only enabled
+// in states with config (EM_MOVIMENTO/AO_VIVO/RESERVA, decided by the policy);
+// PARADO = stopUpdatingLocation + geofence (~free). Coarse desiredAccuracy
+// (kCLLocationAccuracyHundredMeters) outside ao_vivo allows cell/Wi-Fi fixes,
+// analogous to Fused BALANCED.
 
-// MARK: - estado publicado p/ UI (Swift puro — a View NUNCA toca o framework)
+// MARK: - state published for UI (pure Swift — the View NEVER touches the framework)
 
 enum EstadoTracking {
     case parado
@@ -33,54 +33,54 @@ enum EstadoTracking {
 struct TrackingUiState {
     var jornadaAtiva = false
     var estado: EstadoTracking = .parado
-    var configDescricao = "GPS desligado · geofence cuida da chegada"
+    var configDescricao = "GPS off · geofence handles arrival"
     var pontosNaFila = 0
-    /// fração 0..1 lida do UIDevice; nil antes da primeira leitura
+    /// fraction 0..1 read from UIDevice; nil before first reading
     var bateria: Float?
     var emReserva = false
-    /// TTL do ao_vivo em epoch-ms (0 = sem ao_vivo ativo)
+    /// ao_vivo TTL in epoch-ms (0 = no active ao_vivo)
     var aoVivoAteMs: Int64 = 0
     var log: [String] = []
 }
 
-// MARK: - serviço
+// MARK: - service
 
 final class TrackingService: NSObject, ObservableObject, CLLocationManagerDelegate {
 
     @Published private(set) var ui = TrackingUiState()
 
-    // ---- fonte de verdade (shared KMP) e vizinhança ----
+    // ---- source of truth (shared KMP) and collaborators ----
 
-    private let policy = TrackingPolicy() // bateriaReserva default = 0.20 (BATTERY_RESERVE_THRESHOLD)
+    private let policy = TrackingPolicy() // battery reserve default = 0.20 (BATTERY_RESERVE_THRESHOLD)
     private let store = TrackingStore()
     private let api: ApiClient
     private let locationManager = CLLocationManager()
     private let motionManager = CMMotionActivityManager()
 
-    // TODO(config): baseUrl por ambiente — simulador compartilha a rede do Mac
-    // (localhost chega no host); device físico usa o IP da rede.
+    // TODO(config): baseUrl per environment — simulator shares Mac network
+    // (localhost reaches the host); physical device uses the LAN IP.
     private enum Constantes {
         static let baseUrlDev = "http://localhost:3000"
-        /// Espelham TrackingForegroundService.kt — manter os dois juntos.
+        /// Mirror TrackingForegroundService.kt — keep both in sync.
         static let raioGeofenceM: CLLocationDistance = 100
         static let ttlPadraoAoVivoMs: Int64 = 90_000
-        static let intervaloUploadS: TimeInterval = 3 * 60 // §5: batch 2–5 min
+        static let intervaloUploadS: TimeInterval = 3 * 60 // §5: 2–5 min batch
         static let tamanhoLote = 200
         static let timeoutUploadS: TimeInterval = 15
-        /// TODO(login): entregadorId real (autenticação)
+        /// TODO(login): real entregadorId (authentication)
         static let entregadorIdMock = "entregador-mock-1"
-        /// Stationary precisa de 2 leituras seguidas (~30 s cada) p/ virar "parou"
-        /// — mesmo antisolavante do ActivityReceiver.kt
+        /// Stationary requires 2 consecutive readings (~30s each) to become "stopped"
+        /// — same anti-jitter rule as ActivityReceiver.kt
         static let leiturasParadoConsecutivas = 2
         static let logMaxLinhas = 40
     }
 
-    // ---- estado interno ----
+    // ---- internal state ----
 
     private var jornadaAtiva = false
     private var jornadaPendenteAposPermissao = false
 
-    /// Gate de amostragem por TEMPO (ver ligarGps): timestamp do último fix aceito.
+    /// TIME-based sampling gate (see ligarGps): timestamp of the last accepted fix.
     private var ultimoPontoAceitoMs: Int64 = 0
     private var intervaloAmostragemMs: Int64 = 20_000
 
@@ -97,20 +97,20 @@ final class TrackingService: NSObject, ObservableObject, CLLocationManagerDelega
     // MARK: init
 
     override init() {
-        // Default args do Kotlin viram overloads no header Obj-C (Kotlin 2.1):
-        // `ApiClient(baseUrl:client:)` com `client` default não é construível em
-        // Swift (HttpClient do Ktor não é razoável instanciar daqui) — o overload
-        // `initWithBaseUrl:` é o caminho. Ver checklist do README no Mac.
+        // Kotlin default args become overloads in the Obj-C header (Kotlin 2.1):
+        // `ApiClient(baseUrl:client:)` with default `client` is not constructible in
+        // Swift (Ktor HttpClient is impractical to instantiate here) — the
+        // `initWithBaseUrl:` overload is the path. See README checklist on Mac.
         api = ApiClient(baseUrl: Constantes.baseUrlDev)
         super.init()
-        locationManager.delegate = self // callbacks na runloop da main (onde o manager nasceu)
+        locationManager.delegate = self // callbacks on main runloop (where the manager was created)
     }
 
-    // MARK: API pública para a UI
+    // MARK: public API for UI
 
-    /// Iniciar jornada: cuida da permissão em estágios (WhenInUse primeiro,
-    /// upgrade Always depois — o rastreio em background e os geofences pedem
-    /// Always; o iOS mostra o prompt de upgrade depois do primeiro uso).
+    /// Start shift: handles staged permissions (WhenInUse first, upgrade to
+    /// Always later — background tracking and geofences require Always; iOS
+    /// shows the upgrade prompt after first use).
     func iniciarJornada() {
         switch locationManager.authorizationStatus {
         case .notDetermined:
@@ -119,24 +119,24 @@ final class TrackingService: NSObject, ObservableObject, CLLocationManagerDelega
         case .authorizedWhenInUse, .authorizedAlways:
             comecarJornadaDeFato()
         case .denied, .restricted:
-            log("permissão de localização NEGADA — habilite em Ajustes; jornada não iniciada")
+            log("location permission DENIED — enable in Settings; shift not started")
         @unknown default:
-            log("status de permissão desconhecido — jornada não iniciada")
+            log("unknown permission status — shift not started")
         }
     }
 
-    /// Encerra: aplica JornadaEncerrada (último EnviarBatch) e desarma
-    /// GPS/geofence/motion/timers. O upload final segue em voo; falha = fila preservada.
+    /// End shift: applies JornadaEncerrada (final EnviarBatch) and disarms
+    /// GPS/geofence/motion/timers. Final upload remains in flight; failure = queue preserved.
     func encerrarJornada() {
         guard jornadaAtiva else { return }
-        jornadaAtiva = false // antes do evento, como no Android
+        jornadaAtiva = false // before the event, same as Android
         aplicarEvento("JornadaEncerrada", eventoJornadaEncerrada())
         desarmarSensores()
         publicar()
     }
 
-    // ---- eventos forçados (debug) — os reais vêm de geofence/motion/bateria ----
-    // Só têm efeito com a jornada ativa (mesma guarda do Android).
+    // ---- forced events (debug) — real ones come from geofence/motion/battery ----
+    // Only take effect while the shift is active (same guard as Android).
 
     func debugAoVivo90s() {
         aplicarSeJornada("AoVivoSolicitado(90s)") { eventoAoVivo(ttlMs: Constantes.ttlPadraoAoVivoMs) }
@@ -151,17 +151,17 @@ final class TrackingService: NSObject, ObservableObject, CLLocationManagerDelega
     }
 
     private func comecarJornadaDeFato() {
-        guard !jornadaAtiva else { return } // Iniciar duplicado: idempotente
+        guard !jornadaAtiva else { return } // Duplicate start: idempotent
         jornadaAtiva = true
         observarBateria()
         armarGeofences()
         iniciarMotion()
         iniciarLoopUpload()
         aplicarEvento("JornadaIniciada", eventoJornadaIniciada())
-        lerBateria() // dispara NivelBateria já na largada (reserva de bateria é nível 0)
+        lerBateria() // triggers NivelBateria right at start (battery reserve is tier 0)
     }
 
-    /// Desliga TUDO que gasta bateria; seguro chamar mais de uma vez.
+    /// Disables EVERYTHING that consumes battery; safe to call multiple times.
     private func desarmarSensores() {
         trabalhoTtl?.cancel()
         trabalhoTtl = nil
@@ -177,14 +177,14 @@ final class TrackingService: NSObject, ObservableObject, CLLocationManagerDelega
         paradasSeguidasEstacionado = 0
     }
 
-    // MARK: execução da policy (SEMPRE na main)
+    // MARK: policy execution (ALWAYS on main)
 
-    /// Aplica um evento na policy e executa os comandos emitidos.
+    /// Applies an event to the policy and executes the emitted commands.
     private func aplicarEvento(_ rotulo: String, _ evento: TrackingEvent) {
-        assert(Thread.isMainThread, "policy exige single-actor: todos os onEvent na main")
+        assert(Thread.isMainThread, "policy requires single-actor: all onEvent calls on main thread")
         let comandos = policy.onEvent(event: evento, agoraMs: agoraMs())
         let acoes = comandos.map { descreverComando($0) }.joined(separator: ", ")
-        log("\(rotulo) → \(acoes.isEmpty ? "nenhum comando" : acoes)")
+        log("\(rotulo) → \(acoes.isEmpty ? "no commands" : acoes)")
         comandos.forEach { executarComando($0) }
         reagendarTtlAoVivo()
         publicar()
@@ -192,14 +192,14 @@ final class TrackingService: NSObject, ObservableObject, CLLocationManagerDelega
 
     private func aplicarSeJornada(_ rotulo: String, _ evento: () -> TrackingEvent) {
         guard jornadaAtiva else {
-            log("\(rotulo) ignorado — jornada não está ativa")
+            log("\(rotulo) ignored — shift is not active")
             return
         }
         aplicarEvento(rotulo, evento())
     }
 
     private func executarComando(_ comando: TrackingCommand) {
-        // sealed interface Kotlin → subclasses Obj-C; despacho por cast.
+        // Kotlin sealed interface → Obj-C subclasses; dispatch by cast.
         if let ligar = comando as? TrackingCommandLigarGps {
             ligarGps(config: ligar.config)
         } else if comando is TrackingCommandDesligarGps {
@@ -211,46 +211,46 @@ final class TrackingService: NSObject, ObservableObject, CLLocationManagerDelega
 
     private func descreverComando(_ comando: TrackingCommand) -> String {
         if let ligar = comando as? TrackingCommandLigarGps {
-            let extra = ligar.config.uploadImediato ? " · upload imediato" : ""
+            let extra = ligar.config.uploadImediato ? " · immediate upload" : ""
             return "LigarGps(\(ligar.config.timeIntervalS)s \(nomePrecisao(ligar.config.accuracy))\(extra))"
         }
         if comando is TrackingCommandDesligarGps { return "DesligarGps" }
         if let enviar = comando as? TrackingCommandEnviarBatch { return "EnviarBatch(\(enviar.motivo))" }
-        return "comando?"
+        return "command?"
     }
 
     private func nomePrecisao(_ p: GpsAccuracy) -> String {
         p == GpsAccuracy.HIGH ? "HIGH" : "BALANCED"
     }
 
-    /// (Re)configura o CLLocationManager na taxa do estado. ESTRATÉGIA DE
-    /// AMOSTRAGEM POR TEMPO (o CLLocationManager NÃO tem intervalo, ao contrário
-    /// do FusedLocation Android): mantemos startUpdatingLocation() ativo e o
-    /// gate em didUpdateLocations DESCARTA fixes que chegam antes do intervalo
-    /// do estado (20 s/5 s/60 s) — últimoPontoAceitoMs. A economia de bateria
-    /// vem do desiredAccuracy: HundredMeters (≈BALANCED) deixa o hardware usar
-    /// celular/wifi; Best (≈HIGH) só no ao_vivo, que dura TTL curto.
+    /// (Re)configures CLLocationManager at the state's rate. TIME-BASED SAMPLING
+    /// STRATEGY (CLLocationManager has NO interval setting, unlike Android
+    /// FusedLocation): we keep startUpdatingLocation() running and the gate in
+    /// didUpdateLocations DROPS fixes arriving before the state interval
+    /// (20s / 5s / 60s) — ultimoPontoAceitoMs. Battery savings come from
+    /// desiredAccuracy: HundredMeters (≈BALANCED) lets hardware use cell/Wi-Fi;
+    /// Best (≈HIGH) is only used in ao_vivo, which has a short TTL.
     private func ligarGps(config: TrackingConfig) {
-        locationManager.stopUpdatingLocation() // reconfigurar sem parar = duas taxas rodando (bateria!)
+        locationManager.stopUpdatingLocation() // reconfiguring without stopping = two rates running (battery!)
         guard temPermissaoLocalizacao() else {
-            log("SEM permissão de localização — GPS não ligado (revogada em voo?)")
+            log("NO location permission — GPS not started (revoked mid-shift?)")
             return
         }
         locationManager.desiredAccuracy = config.accuracy == GpsAccuracy.HIGH
             ? kCLLocationAccuracyBest
             : kCLLocationAccuracyHundredMeters
-        locationManager.distanceFilter = kCLDistanceFilterNone // o gate é o tempo, não a distância
-        locationManager.activityType = .otherNavigation // moto: navegação sem assume-rodovia
-        locationManager.pausesLocationUpdatesAutomatically = false // a policy é quem pausa (PARADO)
-        locationManager.allowsBackgroundLocationUpdates = true // exige UIBackgroundModes location (tem)
-        locationManager.showsBackgroundLocationIndicator = true // transparência LGPD: barra azul quando em uso
+        locationManager.distanceFilter = kCLDistanceFilterNone // gate is by time, not distance
+        locationManager.activityType = .otherNavigation // motorcycle: navigation without highway-snap assumption
+        locationManager.pausesLocationUpdatesAutomatically = false // policy handles pausing (PARADO)
+        locationManager.allowsBackgroundLocationUpdates = true // requires UIBackgroundModes location (enabled)
+        locationManager.showsBackgroundLocationIndicator = true // LGPD transparency: blue bar when in use
         intervaloAmostragemMs = config.timeIntervalS * 1_000
-        ultimoPontoAceitoMs = 0 // regime novo: aceita o primeiro fix logo
+        ultimoPontoAceitoMs = 0 // new regime: accept first fix right away
         locationManager.startUpdatingLocation()
     }
 
     private func desligarGps() {
-        locationManager.stopUpdatingLocation() // geofences seguem monitorando
+        locationManager.stopUpdatingLocation() // geofences keep monitoring
     }
 
     private func temPermissaoLocalizacao() -> Bool {
@@ -260,9 +260,9 @@ final class TrackingService: NSObject, ObservableObject, CLLocationManagerDelega
         }
     }
 
-    /// Agenda/desagenda o disparo de AoVivoExpirou conforme policy.aoVivoAteMs.
-    /// A policy revalida o prazo no disparo (renovação estendeu = no-op), então
-    /// cancelar+reagendar a cada evento é seguro.
+    /// Schedules/unschedules AoVivoExpirou firing according to policy.aoVivoAteMs.
+    /// Policy revalidates the deadline on fire (extended renewal = no-op), so
+    /// cancel+reschedule on every event is safe.
     private func reagendarTtlAoVivo() {
         trabalhoTtl?.cancel()
         let restanteMs = policy.aoVivoAteMs - agoraMs()
@@ -275,7 +275,7 @@ final class TrackingService: NSObject, ObservableObject, CLLocationManagerDelega
         DispatchQueue.main.asyncAfter(deadline: .now() + .milliseconds(Int(restanteMs)), execute: item)
     }
 
-    // MARK: CLLocationManagerDelegate — fixes de localização
+    // MARK: CLLocationManagerDelegate — location fixes
 
     func locationManager(_ manager: CLLocationManager, didUpdateLocations locations: [CLLocation]) {
         guard jornadaAtiva else { return }
@@ -283,10 +283,10 @@ final class TrackingService: NSObject, ObservableObject, CLLocationManagerDelega
         for loc in locations {
             guard loc.horizontalAccuracy >= 0 else { continue } // kCLLocationAccuracyInvalid
             let fixMs = Int64(loc.timestamp.timeIntervalSince1970 * 1000)
-            // GATE de amostragem por tempo (ver ligarGps): descarta fix antes do intervalo
+            // TIME-based sampling GATE (see ligarGps): drops fixes before the interval
             guard fixMs > 0, fixMs - ultimoPontoAceitoMs >= intervaloAmostragemMs else { continue }
             ultimoPontoAceitoMs = fixMs
-            let velocidadeKmh: Double? = loc.speed >= 0 ? Double(loc.speed) * 3.6 : nil // <0 = inválido
+            let velocidadeKmh: Double? = loc.speed >= 0 ? Double(loc.speed) * 3.6 : nil // <0 = invalid
             let ponto = PontoTelemetria(
                 lat: loc.coordinate.latitude,
                 lon: loc.coordinate.longitude,
@@ -294,23 +294,23 @@ final class TrackingService: NSObject, ObservableObject, CLLocationManagerDelega
                 nivelBateria: ultimoNivelBateria.map { Double($0) },
                 precisaoM: loc.horizontalAccuracy,
                 estado: nomeEstado(policy.estado),
-                capturadoEm: fixMs // epoch ms do fix
+                capturadoEm: fixMs // fix epoch ms
             )
             store.adicionar(ponto)
             aceitos += 1
         }
         guard aceitos > 0 else { return }
-        log("+\(aceitos) ponto(s) [\(nomeEstado(policy.estado))]") // sem coordenadas — LGPD
-        // AO_VIVO é a única config com uploadImediato (TRACKING_CONFIGS) — upload por ponto
+        log("+\(aceitos) point(s) [\(nomeEstado(policy.estado))]") // no coordinates — LGPD
+        // AO_VIVO is the only config with uploadImediato (TRACKING_CONFIGS) — upload per point
         if policy.estado == TrackingState.AO_VIVO {
-            dispararUpload(motivo: "upload_imediato_ao_vivo")
+            dispararUpload(motivo: "live_immediate")
         } else {
             publicar()
         }
     }
 
     func locationManager(_ manager: CLLocationManager, didFailWithError error: Error) {
-        log("GPS erro: \(error.localizedDescription)")
+        log("GPS error: \(error.localizedDescription)")
     }
 
     func locationManagerDidChangeAuthorization(_ manager: CLLocationManager) {
@@ -321,26 +321,26 @@ final class TrackingService: NSObject, ObservableObject, CLLocationManagerDelega
                 comecarJornadaDeFato()
             }
             if manager.authorizationStatus == .authorizedWhenInUse {
-                // Upgrade em estágio: geofence em background e rastreio da jornada
-                // pedem Always; o iOS só mostra o 2º prompt depois de uso real.
+                // Staged upgrade: background geofence and shift tracking
+                // require Always; iOS only shows the 2nd prompt after real use.
                 locationManager.requestAlwaysAuthorization()
             }
         case .denied, .restricted:
             jornadaPendenteAposPermissao = false
-            log("permissão de localização NEGADA — jornada não iniciada")
+            log("location permission DENIED — shift not started")
         default:
-            break // .notDetermined: esperando o prompt
+            break // .notDetermined: waiting for the prompt
         }
     }
 
-    // MARK: geofences (chegada na parada sem polling — §5 regra 3)
+    // MARK: geofences (stop arrival without polling — §5 rule 3)
 
     private func armarGeofences() {
         guard temPermissaoLocalizacao() else {
-            log("geofences NÃO armados — sem permissão de localização")
+            log("geofences NOT armed — no location permission")
             return
         }
-        // Limpa cerças de execuções anteriores (idempotente).
+        // Clear geofences from previous runs (idempotent).
         locationManager.monitoredRegions.forEach { locationManager.stopMonitoring(for: $0) }
         for (i, coord) in PARADAS_MOCK_CRAVINHOS.enumerated() {
             let regiao = CLCircularRegion(
@@ -350,53 +350,53 @@ final class TrackingService: NSObject, ObservableObject, CLLocationManagerDelega
             )
             regiao.notifyOnEntry = true
             regiao.notifyOnExit = true
-            // Armar JÁ DENTRO da região não dispara "chegou" falso (só a
-            // travessia da borda dispara) — mesmo efeito do setInitialTrigger(0) Android.
+            // Arming ALREADY INSIDE the region does not fire a false "arrived"
+            // (only crossing the boundary fires) — same effect as Android setInitialTrigger(0).
             locationManager.startMonitoring(for: regiao)
         }
-        log("geofences armados: \(PARADAS_MOCK_CRAVINHOS.count) paradas (\(Int(Constantes.raioGeofenceM))m)")
+        log("geofences armed: \(PARADAS_MOCK_CRAVINHOS.count) stops (\(Int(Constantes.raioGeofenceM))m)")
     }
 
     func locationManager(_ manager: CLLocationManager, didEnterRegion region: CLRegion) {
         guard jornadaAtiva, region.identifier.hasPrefix("parada-") else { return }
-        log("geofence[\(region.identifier)] → chegou")
+        log("geofence[\(region.identifier)] → arrived")
         aplicarSeJornada("ChegouNaParada(geofence)") { eventoChegouNaParada() }
     }
 
     func locationManager(_ manager: CLLocationManager, didExitRegion region: CLRegion) {
         guard jornadaAtiva, region.identifier.hasPrefix("parada-") else { return }
-        log("geofence[\(region.identifier)] → saiu")
+        log("geofence[\(region.identifier)] → departed")
         aplicarSeJornada("SaiuDaParada(geofence)") { eventoSaiuDaParada() }
     }
 
     func locationManager(_ manager: CLLocationManager, monitoringDidFailFor region: CLRegion?, withError error: Error) {
-        log("geofence[\(region?.identifier ?? "?")] FALHOU: \(error.localizedDescription)")
+        log("geofence[\(region?.identifier ?? "?")] FAILED: \(error.localizedDescription)")
     }
 
-    // MARK: activity recognition (acelerômetro ~grátis decide se o GPS liga — §5 regra 1)
+    // MARK: activity recognition (~free accelerometer decides whether GPS turns on — §5 rule 1)
 
     private func iniciarMotion() {
         guard CMMotionActivityManager.isActivityAvailable() else {
-            // Simulador não tem motion — os botões de debug cobrem o estado.
-            log("motion activity INDISPONÍVEL (simulador?) — movimento não detecta; use os botões debug")
+            // Simulator has no motion — debug buttons cover the state.
+            log("motion activity UNAVAILABLE (simulator?) — motion not detected; use debug buttons")
             return
         }
         switch CMMotionActivityManager.authorizationStatus() {
         case .denied, .restricted:
-            log("motion activity SEM permissão — movimento não detecta (GPS só via debug/geofence)")
+            log("motion activity NO permission — motion not detected (GPS via debug/geofence only)")
             return
         default:
-            break // .notDetermined: o primeiro startActivityUpdates dispara o prompt
+            break // .notDetermined: first startActivityUpdates triggers the prompt
         }
         motionManager.startActivityUpdates(to: .main) { [weak self] activity in
             self?.receberAtividade(activity)
         }
     }
 
-    /// Tradução CMMotionActivity → MovimentoDetectado — mesma regra do
-    /// ActivityReceiver.kt: veículo/bicicleta/a pé/correndo = movendo;
-    /// stationary só vira "parou" PROLONGADO (2 leituras ~30 s), para não
-    /// matar o GPS num solavante do sinal.
+    /// Translates CMMotionActivity → MovimentoDetectado — same rule as
+    /// ActivityReceiver.kt: automotive/cycling/walking/running = moving;
+    /// stationary only becomes PROLONGED "stopped" (2 readings ~30s), to avoid
+    /// killing GPS at a traffic light.
     private func receberAtividade(_ activity: CMMotionActivity?) {
         guard let a = activity else { return }
         let movendo: Bool?
@@ -404,31 +404,31 @@ final class TrackingService: NSObject, ObservableObject, CLLocationManagerDelega
             paradasSeguidasEstacionado = 0
             movendo = true
         } else if a.stationary {
-            // Android usava confiança >= 75/100 ≈ medium+; low ainda é solavante
+            // Android used confidence >= 75/100 ≈ medium+; low is still jitter
             if a.confidence == .medium || a.confidence == .high {
                 paradasSeguidasEstacionado += 1
                 if paradasSeguidasEstacionado >= Constantes.leiturasParadoConsecutivas {
                     paradasSeguidasEstacionado = 0
                     movendo = false
                 } else {
-                    movendo = nil // parado ainda não confirmado
+                    movendo = nil // stationary not yet confirmed
                 }
             } else {
                 movendo = nil
             }
         } else {
-            movendo = nil // unknown: mantém o estado atual
+            movendo = nil // unknown: keep current state
         }
         guard let m = movendo else { return }
         aplicarSeJornada("MovimentoDetectado(\(m))") { eventoMovimentoDetectado(movendo: m) }
     }
 
-    // MARK: bateria (sem polling — notificações do UIDevice)
+    // MARK: battery (no polling — UIDevice notifications)
 
     private func observarBateria() {
         UIDevice.current.isBatteryMonitoringEnabled = true
-        // batteryLevelDidChange dispara em ~5%; batteryStateDidChange no plug —
-        // dedupe por 1% (como o Android) está no lerBateria.
+        // batteryLevelDidChange fires at ~5%; batteryStateDidChange on plug —
+        // 1% deduplication (like Android) is in lerBateria.
         observadoresBateria = [
             NotificationCenter.default.addObserver(
                 forName: UIDevice.batteryLevelDidChangeNotification, object: nil, queue: .main
@@ -440,30 +440,30 @@ final class TrackingService: NSObject, ObservableObject, CLLocationManagerDelega
     }
 
     private func lerBateria() {
-        let nivel = UIDevice.current.batteryLevel // 0..1; -1 = desconhecido (simulador)
+        let nivel = UIDevice.current.batteryLevel // 0..1; -1 = unknown (simulator)
         guard nivel >= 0 else { return }
         let pct = Int((nivel * 100).rounded())
-        guard pct != ultimaBateriaPct else { return } // só 1% conta (não dispara à toa)
+        guard pct != ultimaBateriaPct else { return } // only 1% changes count (avoid noise)
         ultimaBateriaPct = pct
         ultimoNivelBateria = nivel
         aplicarSeJornada("NivelBateria(\(pct)%)") { eventoNivelBateria(nivel: nivel) }
     }
 
-    // MARK: upload em batch (nunca request por ponto — §5 regra 4)
+    // MARK: batch upload (never one request per point — §5 rule 4)
 
     private func iniciarLoopUpload() {
         guard timerUpload == nil else { return }
         let timer = Timer(timeInterval: Constantes.intervaloUploadS, repeats: true) { [weak self] _ in
-            self?.dispararUpload(motivo: "janela_3min")
+            self?.dispararUpload(motivo: "3min_window")
         }
-        RunLoop.main.add(timer, forMode: .common) // .common: não trava durante scroll/UI
+        RunLoop.main.add(timer, forMode: .common) // .common: does not pause during scroll/UI
         timerUpload = timer
     }
 
     private func dispararUpload(motivo: String) {
         if uploadEmVoo {
-            // Comando chegou com upload em voo (transição + janela): marca e
-            // reenvia ao concluir — semântica do mutex do Android.
+            // Command arrived while upload is in flight (transition + window): flag and
+            // retry on completion — matches Android mutex semantics.
             uploadPendente = true
             return
         }
@@ -473,9 +473,9 @@ final class TrackingService: NSObject, ObservableObject, CLLocationManagerDelega
         uploadEmVoo = true
         DispatchQueue.global(qos: .utility).async { [weak self] in
             guard let self else { return }
-            // suspend fun do Kotlin → completion handler no Swift. Timeout manual
-            // (semáforo na fila utilitária, nunca na main) espelhando o
-            // withTimeoutOrNull(15s) do Android — Ktor/Darwin não tem timeout por chamada aqui.
+            // Kotlin suspend fun → Swift completion handler. Manual timeout
+            // (semaphore on utility queue, never on main) mirroring Android's
+            // withTimeoutOrNull(15s) — Ktor/Darwin has no per-call timeout here.
             let semaforo = DispatchSemaphore(value: 0)
             var ok = false
             self.api.uploadTelemetry(
@@ -490,25 +490,25 @@ final class TrackingService: NSObject, ObservableObject, CLLocationManagerDelega
             DispatchQueue.main.async {
                 defer {
                     self.uploadEmVoo = false
-                    if self.uploadPendente { // havia comando enfileirado — reenvia
+                    if self.uploadPendente { // queued command existed — retry
                         self.uploadPendente = false
-                        self.dispararUpload(motivo: "reenvio_pendente")
+                        self.dispararUpload(motivo: "pending_retry")
                     }
                 }
                 if expirou {
-                    self.log("upload[\(motivo)] timeout — fila preservada")
+                    self.log("upload[\(motivo)] timed out — queue preserved")
                 } else if ok {
-                    self.store.confirmar(lote.count) // ACK: só agora sai da fila
-                    self.log("upload[\(motivo)]: \(lote.count) ponto(s) enviados")
+                    self.store.confirmar(lote.count) // ACK: only removed from queue now
+                    self.log("upload[\(motivo)]: \(lote.count) point(s) uploaded")
                 } else {
-                    self.log("upload[\(motivo)] FALHOU — \(lote.count) ponto(s) seguem na fila")
+                    self.log("upload[\(motivo)] FAILED — \(lote.count) point(s) remain in queue")
                 }
                 self.publicar()
             }
         }
     }
 
-    // MARK: publicação p/ UI e log
+    // MARK: UI publishing and log
 
     private func publicar() {
         let estado = mapearEstado(policy.estado)
@@ -524,22 +524,22 @@ final class TrackingService: NSObject, ObservableObject, CLLocationManagerDelega
         )
     }
 
-    /// Linha no topo do log (sem coordenadas — LGPD §5).
+    /// Prepends a line to the log (no coordinates — LGPD §5).
     private func log(_ linha: String) {
         assert(Thread.isMainThread)
         let hora = Self.formatoHora.string(from: Date())
         ui.log = Array((["\(hora)  \(linha)"] + ui.log).prefix(Constantes.logMaxLinhas))
     }
 
-    // MARK: MAPA shared→Swift (construção de eventos e nomes)
+    // MARK: shared→Swift MAP (event construction and names)
     //
-    // ÚNICO lugar do app que instancia tipos do framework `shared` — se a
-    // grafia gerada no Mac diferir (ex.: `shared` vs `init`, label de
-    // parâmetro), ajusta SÓ aqui. Premissas (Kotlin 2.1, plugin cocoapods):
-    //   · sealed interface → subclasses de mesmo nome (TrackingEventJornadaIniciada…)
-    //   · data object → instância singleton `shared` (ex.: TrackingEventJornadaIniciada.shared)
-    //   · data class → init com todos os args (default args NÃO vêm no init)
-    //   · enum Kotlin → classe com instâncias estáticas (TrackingState.PARADO), == via isEqual
+    // ONLY place in the app that instantiates types from the `shared` framework —
+    // if the generated spelling on Mac differs (e.g., `shared` vs `init`, parameter
+    // label), adjust ONLY here. Assumptions (Kotlin 2.1, cocoapods plugin):
+    //   · sealed interface → subclasses with the same name (TrackingEventJornadaIniciada…)
+    //   · data object → singleton instance `shared` (e.g., TrackingEventJornadaIniciada.shared)
+    //   · data class → init with all args (default args are NOT included in init)
+    //   · Kotlin enum → class with static instances (TrackingState.PARADO), == via isEqual
 
     private func eventoJornadaIniciada() -> TrackingEvent { TrackingEventJornadaIniciada.shared }
     private func eventoJornadaEncerrada() -> TrackingEvent { TrackingEventJornadaEncerrada.shared }
@@ -566,16 +566,16 @@ final class TrackingService: NSObject, ObservableObject, CLLocationManagerDelega
         }
     }
 
-    /// Espelho de TRACKING_CONFIGS (só exibição). Não lemos o mapa Kotlin da
-    ///qui (KotlinDictionary no Swift é frágil); o comportamento real (taxas,
-    ///upload imediato) continua vindo da policy — se mudar config no Kotlin,
-    ///atualizar estas strings.
+    /// Mirror of TRACKING_CONFIGS (display only). We don't read the Kotlin map
+    /// from here (KotlinDictionary in Swift is brittle); actual behavior (rates,
+    /// immediate upload) still comes from the policy — if config changes in Kotlin,
+    /// update these strings.
     private func descricaoConfig(_ e: EstadoTracking) -> String {
         switch e {
-        case .parado: return "GPS desligado · geofence cuida da chegada"
-        case .emMovimento: return "GPS ligado · 1 ponto/20s · BALANCED"
-        case .aoVivo: return "GPS ligado · 1 ponto/5s · HIGH · upload imediato"
-        case .reserva: return "GPS ligado · 1 ponto/60s · BALANCED"
+        case .parado: return "GPS off · geofence handles arrival"
+        case .emMovimento: return "GPS on · 1 point/20s · BALANCED"
+        case .aoVivo: return "GPS on · 1 point/5s · HIGH · immediate upload"
+        case .reserva: return "GPS on · 1 point/60s · BALANCED"
         }
     }
 

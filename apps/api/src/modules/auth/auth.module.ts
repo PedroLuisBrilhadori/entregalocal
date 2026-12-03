@@ -7,20 +7,20 @@ import { AuthController } from './auth.controller';
 import { AuthService } from './auth.service';
 import { PosseEmpresaGuard } from './posse-empresa.guard';
 
-@Global() // PosseEmpresaGuard usa JwtModule em qualquer rota que o aplique
+@Global() // PosseEmpresaGuard uses JwtModule on any route that applies it
 @Module({
   imports: [
     TypeOrmModule.forFeature([Usuario, Empresa]),
     JwtModule.registerAsync({
       useFactory: () => ({
         secret: process.env.JWT_SECRET ?? 'entregalocal-dev-secret',
-        signOptions: { expiresIn: '30d' }, // piloto: sessão longa, sem refresh
+        signOptions: { expiresIn: '30d' }, // pilot: long session, no refresh
       }),
     }),
   ],
   controllers: [AuthController],
   providers: [AuthService, PosseEmpresaGuard],
-  // JwtModule exportado: guards aplicados em outros módulos injetam JwtService
+  // Exported JwtModule: guards applied in other modules inject JwtService
   exports: [PosseEmpresaGuard, JwtModule],
 })
 export class AuthModule {}

@@ -12,7 +12,7 @@ import type { PedidoExternoDto } from './dtos/integracoes.dto';
 export class ChaveCriadaDto {
   id!: string;
   nome!: string;
-  /** exibida UMA vez — guardamos só o hash */
+  /** shown ONCE — we only keep the hash */
   chave!: string;
 }
 
@@ -46,7 +46,7 @@ export class IntegracoesService {
       where: { empresaId },
       order: { createdAt: 'DESC' },
     });
-    // nunca devolve hash nem a chave — só o prefixo identificável
+    // never returns hash nor key — only the identifiable prefix
     return chaves.map((c) => ({
       id: c.id,
       nome: c.nome,
@@ -59,15 +59,15 @@ export class IntegracoesService {
 
   async revogar(id: string) {
     const chave = await this.chaves.findOneBy({ id });
-    if (!chave) throw new NotFoundException(`chave ${id} não encontrada`);
+    if (!chave) throw new NotFoundException(`api key ${id} not found`);
     chave.ativo = false;
     await this.chaves.save(chave);
     return { revogada: true };
   }
 
   /**
-   * Pedido vindo de sistema parceiro. Sem lat/lon, resolve o endereço via
-   * geocoding (cache 30d) para o pedido já nascer elegível à roteirização.
+   * Order coming from a partner system. Without lat/lon, resolves the address via
+   * geocoding (30d cache) so the order is eligible for routing from birth.
    */
   async criarPedidoExterno(
     empresaId: string,
@@ -77,7 +77,7 @@ export class IntegracoesService {
     let lat: number | undefined;
     let lon: number | undefined;
     try {
-      // sufixo "Cravinhos, SP" melhora a precisão do Nominatim no piloto
+      // suffix "Cravinhos, SP" improves Nominatim precision in the pilot
       const resultados = await this.geocoding.buscar(
         `${dto.enderecoTexto}, Cravinhos, SP`,
       );
@@ -86,7 +86,7 @@ export class IntegracoesService {
         lon = resultados[0].lon;
       }
     } catch {
-      // geocoding é opcional: pedido entra sem coordenada e o dashboard avisa
+      // geocoding is optional: order enters without coordinates and the dashboard warns
     }
     const pedido = await this.pedidos.criar(empresaId, {
       clienteNome: dto.clienteNome,
@@ -94,8 +94,8 @@ export class IntegracoesService {
       enderecoTexto: dto.enderecoTexto,
       lat,
       lon,
-      // R$ 0,00 no dashboard significaria "grátis" — sem valor do parceiro,
-      // o campo fica null ("—" na UI) e o comerciante preenche se quiser
+      // R$ 0.00 in dashboard would mean "free" — without partner value,
+      // the field stays null ("—" in UI) and the merchant fills it if they want
       valorCobrar: dto.valorCobrar,
       obs: dto.referenciaExterna
         ? `[ref ${dto.referenciaExterna}]${dto.obs ? ' ' + dto.obs : ''}`

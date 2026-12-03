@@ -21,13 +21,13 @@ export class PlanejarRotaDto {
   @IsString({ each: true })
   pedidoIds!: string[];
 
-  /** origem = endereço da loja */
+  /** origin = store address */
   @IsLatitude()
   origemLat!: number;
 
   @IsLongitude()
   origemLon!: number;
-  /** 'otima' = Held-Karp exato (≤15 paradas); default 'heuristica' (NN+2-opt) */
+  /** 'otima' = exact Held-Karp (≤15 stops); default 'heuristica' (NN+2-opt) */
   @IsIn(['heuristica', 'otima'])
   @IsOptional()
   estrategia?: 'heuristica' | 'otima';

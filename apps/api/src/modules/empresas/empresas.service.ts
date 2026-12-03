@@ -13,7 +13,7 @@ export class EmpresasService {
 
   async criar(dto: CriarEmpresaDto): Promise<EmpresaDto> {
     const slugExiste = await this.repo.findOneBy({ slug: dto.slug });
-    if (slugExiste) throw new ConflictException(`slug "${dto.slug}" já existe`);
+    if (slugExiste) throw new ConflictException(`slug "${dto.slug}" already exists`);
     const empresa = await this.repo.save(this.repo.create(dto));
     return toEmpresaDto(empresa);
   }
@@ -25,7 +25,7 @@ export class EmpresasService {
 
   async buscar(id: string): Promise<Empresa> {
     const empresa = await this.repo.findOneBy({ id });
-    if (!empresa) throw new NotFoundException(`empresa ${id} não encontrada`);
+    if (!empresa) throw new NotFoundException(`company ${id} not found`);
     return empresa;
   }
 }

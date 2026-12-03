@@ -31,11 +31,11 @@ export class RotaParada {
   @JoinColumn({ name: 'pedidoId' })
   pedido?: Pedido;
 
-  /** posição na sequência otimizada (1-based) */
+  /** position in the optimized sequence (1-based) */
   @Column({ type: 'smallint' })
   ordem!: number;
 
-  /** ETA calculada no planejamento (minutos a partir do início) */
+  /** ETA calculated during planning (minutes from start) */
   @Column({ type: 'smallint', nullable: true })
   etaMin?: number | null;
 

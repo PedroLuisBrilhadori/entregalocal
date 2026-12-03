@@ -24,7 +24,7 @@ import { CapturaModule } from './modules/captura/captura.module';
         url: config.getOrThrow<string>('DATABASE_URL'),
         entities: [__dirname + '/database/entities/*.entity{.ts,.js}'],
         migrations: [__dirname + '/database/migrations/*{.ts,.js}'],
-        synchronize: false, // migrations sempre (regra do repo)
+        synchronize: false, // migrations always (repo rule)
         logging: config.get('NODE_ENV') === 'development',
       }),
     }),

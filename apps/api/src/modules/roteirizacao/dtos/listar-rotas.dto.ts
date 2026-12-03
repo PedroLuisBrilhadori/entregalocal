@@ -3,10 +3,10 @@ import type { ParadaStatus } from '../../../database/entities/rota-parada.entity
 import type { Rota, RotaStatus } from '../../../database/entities/rota.entity';
 
 export class ListarRotasQueryDto {
-  /** dia das rotas (default: hoje) */
+  /** routes date (default: today) */
   @IsOptional()
   @Matches(/^\d{4}-\d{2}-\d{2}$/, {
-    message: 'data deve estar no formato YYYY-MM-DD',
+    message: 'date must be in YYYY-MM-DD format',
   })
   data?: string;
 }
@@ -29,9 +29,9 @@ export class RotaDto {
   entregadorId!: string;
   entregadorNome!: string;
   paradas!: RotaParadaDto[];
-  /** maior ETA das paradas + retorno à matriz (jornada completa) */
+  /** highest stop ETA + return to matrix (complete journey) */
   duracaoEstimadaMin!: number;
-  /** só a perna final: última parada → matriz */
+  /** final leg only: last stop → matrix */
   retornoMin!: number | null;
 }
 
@@ -51,7 +51,7 @@ export function toRotaDto(r: Rota): RotaDto {
     }));
   return {
     id: r.id,
-    data: r.data, // coluna `date` do postgres já volta como 'YYYY-MM-DD'
+    data: r.data, // postgres `date` column already returns as 'YYYY-MM-DD'
     status: r.status,
     entregadorId: r.entregadorId,
     entregadorNome: r.entregador?.nome ?? '',

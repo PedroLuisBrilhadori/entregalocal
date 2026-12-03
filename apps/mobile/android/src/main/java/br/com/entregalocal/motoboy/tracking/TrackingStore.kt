@@ -5,18 +5,18 @@ import br.com.entregalocal.shared.ApiClient
 import br.com.entregalocal.shared.PontoTelemetria
 
 /**
- * Fila em memória dos pontos de telemetria, thread-safe (synchronized +
- * ArrayDeque). Implementa a semântica do [ApiClient.PointStore] do shared:
+ * In-memory telemetry point queue, thread-safe (synchronized + ArrayDeque).
+ * Implements the semantics of shared's [ApiClient.PointStore]:
  *
- *  - [add]/[adicionar] — enfileira no fim; fila cheia descarta o MAIS ANTIGO
- *    (com warn no logcat — o upload em voo nunca perde ponto novo).
- *  - [take]/[espiar] — PEEK: devolve os `max` mais antigos SEM remover.
- *  - [clear]/[confirmar] — ACK: remove os `n` mais antigos, só após upload
- *    bem-sucedido. É o peek+ack que garante "em falha, pontos ficam na fila".
- *  - [size]/[tamanho] — comprimento atual.
+ *  - [add]/[adicionar] — enqueues at the tail; when full, drops the OLDEST
+ *    point (with a logcat warn — in-flight uploads never lose newer points).
+ *  - [take]/[espiar] — PEEK: returns the `max` oldest points WITHOUT removing them.
+ *  - [clear]/[confirmar] — ACK: removes the `n` oldest points, only after a
+ *    successful upload. This peek+ack guarantees "on failure, points stay queued".
+ *  - [size]/[tamanho] — current queue length.
  *
- * TODO(fase 2): trocar por SQLDelight (sobrevive a kill do processo) mantendo
- * a interface PointStore — o serviço não muda.
+ * TODO(phase 2): swap for SQLDelight (survives process kill) while keeping
+ * the PointStore interface — the service won't change.
  */
 class TrackingStore : ApiClient.PointStore {
 
@@ -29,8 +29,8 @@ class TrackingStore : ApiClient.PointStore {
         synchronized(trava) {
             if (fila.size >= CAPACIDADE) {
                 val descartado = fila.removeFirst()
-                // sem coordenadas no log — LGPD (concepção §5)
-                Log.w(TAG, "fila cheia ($CAPACIDADE) — ponto mais antigo descartado (capturadoEm=${descartado.capturadoEm})")
+                // no coordinates in logs — LGPD (concepcao §5)
+                Log.w(TAG, "queue full ($CAPACIDADE) — oldest point discarded (capturadoEm=${descartado.capturadoEm})")
             }
             fila.addLast(ponto)
         }
@@ -38,14 +38,14 @@ class TrackingStore : ApiClient.PointStore {
 
     override suspend fun take(max: Int): List<PontoTelemetria> = espiar(max)
 
-    /** PEEK — os mais antigos primeiro, sem remover da fila. */
+    /** PEEK — oldest first, without removing from the queue. */
     fun espiar(max: Int): List<PontoTelemetria> = synchronized(trava) {
         if (fila.size <= max) fila.toList() else (0 until max).map { fila[it] }
     }
 
     override suspend fun clear(n: Int) = confirmar(n)
 
-    /** ACK do upload — remove os `n` mais antigos. */
+    /** Upload ACK — removes the `n` oldest points. */
     fun confirmar(n: Int) {
         synchronized(trava) {
             repeat(n) { fila.removeFirstOrNull() }
@@ -58,7 +58,7 @@ class TrackingStore : ApiClient.PointStore {
 
     companion object {
         private const val TAG = "TrackingStore"
-        /** Cap da fila: ~8h de rota a 1 ponto/20s caberia folgado; passou disso, descarta antigo. */
+        /** Queue cap: ~8h route at 1 point/20s fits comfortably; beyond that, drop oldest. */
         private const val CAPACIDADE = 1000
     }
 }

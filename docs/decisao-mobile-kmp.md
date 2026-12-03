@@ -1,60 +1,61 @@
-# Decisão: mobile nativo com KMP (2026-11-21)
+# Decision: Native Mobile with KMP (2026-11-21)
 
-> Origem: relatório de sessão de pesquisa trazido pelo mantenedor
-> ("Estratégia mobile nativa para o entregalocal"). Decisão aceita e
-> aplicada no dia 2026-11-21 — substitui o esqueleto Expo inicial.
+> Origin: Research session report brought by the maintainer ("Native mobile
+> strategy for entregalocal"). Decision accepted and applied on 2026-11-21 —
+> replaces initial Expo skeleton.
 
-## Decisão
+## Decision
 
-**Kotlin Multiplatform (KMP) com UI nativa dupla**: app 100% nativo por SO
-(Kotlin/Compose no Android, Swift/SwiftUI no iOS) com lib compartilhada em
-Kotlin compilando para as duas plataformas (Kotlin/Native no iOS). Sem
-engine de UI intermediária (Flutter) nem ponte JS (React Native) — o
-requisito crítico do produto (**rastreio que não drena bateria**) depende de
-APIs de plataforma de baixo nível, e KMP deixa essas camadas 100% nativas.
+**Kotlin Multiplatform (KMP) with dual native UI**: 100% native app per OS
+(Kotlin/Compose on Android, Swift/SwiftUI on iOS) with shared Kotlin lib
+compiling for both platforms (Kotlin/Native on iOS). No intermediate UI engine
+(Flutter) nor JS bridge (React Native) — the critical product requirement
+(**tracking that doesn't drain battery**) depends on low-level platform APIs,
+and KMP keeps these layers 100% native.
 
-## Layout da lib compartilhada (`apps/mobile/shared/`)
+## Shared Lib Layout (`apps/mobile/shared/`)
 
-Princípio: **toda decisão de negócio em Kotlin puro compartilhado; toda
-execução de hardware nativa por plataforma, conectada por expect/actual.**
-Regras testáveis uma única vez, rodando idênticas nos dois SOs.
+Principle: **all business decisions in shared pure Kotlin; all native hardware
+execution per platform, connected via expect/actual.** Rules tested once,
+running identically on both OSs.
 
-| Camada | Onde | Conteúdo |
+| Layer | Where | Content |
 |---|---|---|
-| Domain | shared (puro) | models (Pedido, Rota, Parada, EventoEntrega), máquina de estados da entrega |
-| **Tracking policy** ⭐ | shared (puro) | amostragem adaptativa: eventos (movimento, geofence, bateria 15%, pedido de ao vivo) → comandos (GPS on/off, taxa 20s/5s/60s, upload). É o coração da eficiência de bateria — puro, testado em `commonTest` |
-| Telemetry store | shared | fila local (SQLDelight na produção; interface `ApiClient.PointStore`) + upload batch com retry/backoff |
-| API client | shared | Ktor + DTOs 1:1 com a API NestJS (contrato único — regra cross-app) |
-| Location/Geofence/Activity | nativo | Android: FusedLocationProvider, GeofencingClient, ActivityRecognition, Foreground Service · iOS: CoreLocation (CLRegion), CMMotionActivity, background modes |
-| UI | nativo | Android: Compose · iOS: SwiftUI (telas do motoboy são simples) |
+| Domain | shared (pure) | models (Pedido, Rota, Parada, EventoEntrega), delivery state machine |
+| **Tracking policy** ⭐ | shared (pure) | adaptive sampling: events (movement, geofence, battery 15%, live request) → commands (GPS on/off, rate 20s/5s/60s, upload). Core of battery efficiency — pure, tested in `commonTest` |
+| Telemetry store | shared | local queue (SQLDelight in production; `ApiClient.PointStore` interface) + batch upload with retry/backoff |
+| API client | shared | Ktor + 1:1 DTOs with NestJS API (single contract — cross-app rule) |
+| Location/Geofence/Activity | native | Android: FusedLocationProvider, GeofencingClient, ActivityRecognition, Foreground Service · iOS: CoreLocation (CLRegion), CMMotionActivity, background modes |
+| UI | native | Android: Compose · iOS: SwiftUI (rider screens are simple) |
 
-## Alternativa rejeitada
+## Rejected Alternative
 
-**Compose Multiplatform** (uma UI só para os dois SOs): menos código, mas a
-UI iOS deixa de ser SwiftUI de verdade e a interop com location em
-background fica mais grossa. Reavaliar apenas se o app do cliente final um
-dia virar nativo (aí UI compartilhada compensa).
+**Compose Multiplatform** (single UI for both OSs): less code, but iOS UI
+ceases to be true SwiftUI and background location interop gets bulkier.
+Reevaluate only if the end customer app ever goes native (then shared UI
+pays off).
 
-## Estrutura e ordem
+## Structure and Order
 
 ```
 apps/mobile/
 ├── shared/     # KMP: domain + tracking-policy + telemetry + api-client
-├── android/    # app Kotlin + Compose (começa AQUI)
-└── ios/        # app Swift + SwiftUI (fase 2; consome shared via framework)
+├── android/    # Kotlin + Compose app (start HERE)
+└── ios/        # Swift + SwiftUI app (phase 2; consumes shared via framework)
 ```
 
-Ordem de execução: (1) DTOs da API primeiro (3 frentes andam soltas);
-(2) shared KMP com tracking policy + testes; (3) Android; (4) web em
-paralelo; (5) iOS reaproveitando tudo.
+Execution order: (1) API DTOs first (3 fronts move freely); (2) shared KMP with
+tracking policy + tests; (3) Android; (4) web in parallel; (5) iOS reusing
+everything.
 
-**Por que Android primeiro**: motoboy do interior ≈ 100% Android. Com KMP
-estruturado desde o dia 1, o iOS futuramente só ganha UI + adapters
-`actual`, zero reescrita de lógica.
+## Why Android First
 
-## Pendências (2026-11-21)
+Interior rider ≈ 100% Android. With KMP structured from day 1, iOS later gets
+only UI + `actual` adapters, zero logic rewrite.
 
-- [ ] Foreground service real no Android (esqueleto atual valida a policy
-      com eventos simulados) + geofence + activity recognition nativos
-- [ ] Toolchain iOS (macOS) — fase 2
-- [ ] SQLDelight como PointStore de produção
+## Pending items (2026-11-21)
+
+- [ ] Real Foreground Service on Android (current skeleton validates policy
+      with simulated events) + native geofence + activity recognition
+- [ ] iOS toolchain (macOS) — phase 2
+- [ ] SQLDelight as production PointStore

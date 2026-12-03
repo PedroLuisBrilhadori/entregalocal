@@ -8,7 +8,7 @@ interface ModalProps {
   children: ReactNode;
 }
 
-/** Modal simples (sem lib de componentes): backdrop clicável + ESC fecha. */
+/** Simple modal (no component library): clickable backdrop + ESC closes. */
 export function Modal({ open, title, onClose, children }: ModalProps) {
   useEffect(() => {
     if (!open) return;
@@ -31,7 +31,7 @@ export function Modal({ open, title, onClose, children }: ModalProps) {
             type="button"
             onClick={onClose}
             className="rounded-md p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-600"
-            aria-label="Fechar"
+            aria-label="Close"
           >
             <IconClose className="h-5 w-5" />
           </button>

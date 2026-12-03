@@ -5,8 +5,8 @@ import { CapturaConfirmarDto, FotoDto } from './dtos/captura.dto';
 import { PosseEmpresaGuard } from '../auth/posse-empresa.guard';
 
 /**
- * Captura de lote por foto — mesma API para loja e motorista de marketplace
- * (docs/concepcao.md § modos). Sessão ou modo demo; posse validada no body.
+ * Batch capture by photo — same API for store and marketplace driver
+ * (docs/concepcao.md § modes). Session or demo mode; ownership validated in body.
  */
 @Controller('captura')
 export class CapturaController {
@@ -15,20 +15,20 @@ export class CapturaController {
     private readonly ocr: OcrService,
   ) {}
 
-  /** saúde do OCR (web mostra aviso quando não configurado) */
+  /** OCR health (web shows warning when not configured) */
   @Get('status')
   status() {
     return { ocr: this.ocr.configurado };
   }
 
-  /** foto (base64) → rascunhos editáveis com coordenadas */
+  /** photo (base64) → editable drafts with coordinates */
   @Post('foto')
   @HttpCode(200)
   foto(@Body() dto: FotoDto) {
     return this.service.daFoto(dto.imagemBase64);
   }
 
-  /** confirma rascunhos → pedidos (+ rota opcional em 1 clique) */
+  /** confirms drafts → orders (+ optional route in 1 click) */
   @Post('confirmar')
   @HttpCode(201)
   @UseGuards(PosseEmpresaGuard)
@@ -37,7 +37,7 @@ export class CapturaController {
   }
 }
 
-/** modo motorista: acha (ou cria) o entregador próprio da conta */
+/** driver mode: finds (or creates) the account's own delivery person */
 @Controller('empresas/:empresaId')
 export class EntregadorProprioController {
   constructor(private readonly service: CapturaService) {}
@@ -48,6 +48,6 @@ export class EntregadorProprioController {
     @Param('empresaId', ParseUUIDPipe) empresaId: string,
     @Query('nome') nome?: string,
   ) {
-    return this.service.entregadorProprio(empresaId, nome ?? 'Motorista');
+    return this.service.entregadorProprio(empresaId, nome ?? 'Driver');
   }
 }

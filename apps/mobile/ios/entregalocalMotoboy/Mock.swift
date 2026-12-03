@@ -1,11 +1,11 @@
 import CoreLocation
 import Foundation
 
-// Mocks de exibição/geofence — MESMOS dados do app Android
-// (MainActivity.paradasMockCravinhos e TrackingForegroundService.PARADAS_MOCK).
-// TODO(fase 2): lista real via ApiClient.rotaHoje(entregadorId:) com login.
+// Display/geofence mocks — SAME data as the Android app
+// (MainActivity.paradasMockCravinhos and TrackingForegroundService.PARADAS_MOCK).
+// TODO(fase 2): real list via ApiClient.rotaHoje(entregadorId:) with login.
 
-/// Parada da rota para exibição; status avança só localmente ("pendente|chegou|entregue").
+/// Route stop for display; status advances locally only ("pendente|chegou|entregue").
 struct ParadaMock: Identifiable, Equatable {
     let ordem: Int
     let cliente: String
@@ -15,13 +15,13 @@ struct ParadaMock: Identifiable, Equatable {
 
     var id: Int { ordem }
 
-    /// Mesma transição local do Android: só pendente→chegou→entregue.
+    /// Same local transition as Android: only pendente→chegou→entregue.
     func comStatus(_ novo: String) -> ParadaMock {
         ParadaMock(ordem: ordem, cliente: cliente, endereco: endereco, etaMin: etaMin, status: novo)
     }
 }
 
-/// Rota mock com endereços plausíveis de Cravinhos/SP — dados falsos, só para a UI.
+/// Mock route with plausible Cravinhos/SP addresses — fake data, UI only.
 func paradasMockCravinhos() -> [ParadaMock] {
     [
         ParadaMock(ordem: 1, cliente: "Padaria Pão Quente", endereco: "Rua Barão do Rio Branco, 122 · Centro", etaMin: 6, status: "pendente"),
@@ -32,9 +32,9 @@ func paradasMockCravinhos() -> [ParadaMock] {
     ]
 }
 
-/// Coordenadas das MESMAS 5 paradas do Android (TrackingForegroundService.PARADAS_MOCK):
-/// centro de Cravinhos/SP (-21.3414, -47.2831), a algumas centenas de metros entre si.
-/// Viram geofences (raio 100 m) armados no início da jornada.
+/// Coordinates for the SAME 5 stops from Android (TrackingForegroundService.PARADAS_MOCK):
+/// downtown Cravinhos/SP (-21.3414, -47.2831), a few hundred meters apart.
+/// Armed as geofences (100 m radius) at the start of the shift.
 let PARADAS_MOCK_CRAVINHOS: [CLLocationCoordinate2D] = [
     CLLocationCoordinate2D(latitude: -21.3403, longitude: -47.2825),
     CLLocationCoordinate2D(latitude: -21.3389, longitude: -47.2861),

@@ -1,15 +1,15 @@
 import SwiftUI
 
-// Tela "Jornada de hoje" — espelho SwiftUI da TelaJornada do MainActivity.kt.
-// A UI só OBSERVA: estado real vem do TrackingService (que roda a TrackingPolicy
-// do shared); paradas são mock de exibição até existir login/rota.
+// "Today's shift" screen — SwiftUI mirror of TelaJornada in MainActivity.kt.
+// The UI only OBSERVES: real state comes from TrackingService (which runs
+// shared TrackingPolicy); stops are display mocks until login/route exist.
 
-// ---- paleta (dark) — cores do badge seguem a spec de estados do §5 ----
+// ---- palette (dark) — badge colors follow §5 state spec ----
 
-private let corParado = Color(hex: 0x9E9E9E) // cinza
-private let corEmMovimento = Color(hex: 0x4FC3F7) // azul
-private let corAoVivo = Color(hex: 0x81C784) // verde
-private let corReserva = Color(hex: 0xFFB74D) // laranja
+private let corParado = Color(hex: 0x9E9E9E) // gray
+private let corEmMovimento = Color(hex: 0x4FC3F7) // blue
+private let corAoVivo = Color(hex: 0x81C784) // green
+private let corReserva = Color(hex: 0xFFB74D) // orange
 private let corTextoSuave = Color(hex: 0x9AA4AD)
 private let corFundo = Color(hex: 0x101418)
 private let corSuperficie = Color(hex: 0x161B20)
@@ -25,7 +25,7 @@ extension Color {
     }
 }
 
-// ---- tela principal ----
+// ---- main screen ----
 
 struct JornadaView: View {
     @EnvironmentObject private var servico: TrackingService
@@ -50,38 +50,38 @@ struct JornadaView: View {
                         servico.iniciarJornada()
                     }
                 } label: {
-                    Text(servico.ui.jornadaAtiva ? "Encerrar jornada" : "Iniciar jornada")
+                    Text(servico.ui.jornadaAtiva ? "End shift" : "Start shift")
                         .frame(maxWidth: .infinity)
                 }
                 .buttonStyle(.borderedProminent)
 
-                Text("Eventos forçados (debug) — os reais vêm de geofence/activity/bateria")
+                Text("Forced events (debug) — real ones come from geofence/activity/battery")
                     .font(.footnote)
                     .foregroundColor(corTextoSuave)
 
                 HStack(spacing: 8) {
-                    BotaoDebug("Ao vivo 90s", habilitado: servico.ui.jornadaAtiva) {
-                        // TODO(fase 2): ao vivo chega por push do dashboard, não por botão
+                    BotaoDebug("Live 90s", habilitado: servico.ui.jornadaAtiva) {
+                        // TODO(fase 2): live mode arrives via dashboard push, not button
                         servico.debugAoVivo90s()
                     }
                 }
                 HStack(spacing: 8) {
-                    BotaoDebug("Cheguei (debug)", habilitado: servico.ui.jornadaAtiva) {
+                    BotaoDebug("Arrived (debug)", habilitado: servico.ui.jornadaAtiva) {
                         servico.debugChegouNaParada()
                     }
-                    BotaoDebug("Sai (debug)", habilitado: servico.ui.jornadaAtiva) {
+                    BotaoDebug("Departed (debug)", habilitado: servico.ui.jornadaAtiva) {
                         servico.debugSaiuDaParada()
                     }
                 }
 
-                Text("Paradas de hoje")
+                Text("Today's stops")
                     .font(.headline)
                 ForEach(paradas) { parada in
                     CardParada(
                         parada: parada,
                         onCheguei: {
                             avancarParada(parada, de: "pendente", para: "chegou")
-                            // o mesmo evento que o geofence dispara sozinho (raio 100 m)
+                            // same event the geofence fires automatically (100 m radius)
                             servico.debugChegouNaParada()
                         },
                         onEntregue: {
@@ -90,10 +90,10 @@ struct JornadaView: View {
                     )
                 }
 
-                Text("Log da policy")
+                Text("Policy log")
                     .font(.headline)
                 if servico.ui.log.isEmpty {
-                    Text("Nenhum evento aplicado — toque em \"Iniciar jornada\".")
+                    Text("No events applied — tap \"Start shift\".")
                         .font(.footnote)
                         .foregroundColor(corTextoSuave)
                 } else {
@@ -108,7 +108,7 @@ struct JornadaView: View {
             .padding(16)
         }
         .background(corFundo.ignoresSafeArea())
-        .tint(corEmMovimento) // primary do tema Android (azul §5)
+        .tint(corEmMovimento) // primary from Android theme (blue §5)
     }
 
     private func avancarParada(_ parada: ParadaMock, de: String, para novo: String) {
@@ -116,7 +116,7 @@ struct JornadaView: View {
     }
 }
 
-// ---- componentes ----
+// ---- components ----
 
 private struct CabecalhoJornada: View {
     let estado: EstadoTracking
@@ -128,7 +128,7 @@ private struct CabecalhoJornada: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
-            Text("Jornada de hoje")
+            Text("Today's shift")
                 .font(.title2.bold())
 
             HStack(spacing: 10) {
@@ -140,23 +140,23 @@ private struct CabecalhoJornada: View {
                     .foregroundColor(corTextoBadge)
 
                 let bateriaPct = bateria.map { Int(($0 * 100).rounded()) }
-                Text("Bateria \(bateriaPct.map { "\($0)%" } ?? "--")\(emReserva ? " · reserva" : "")")
+                Text("Battery \(bateriaPct.map { "\($0)%" } ?? "--")\(emReserva ? " · reserve" : "")")
                     .font(.footnote)
                     .foregroundColor(emReserva ? corReserva : corTextoSuave)
 
                 if aoVivoAteMs > 0, estado == .aoVivo {
-                    Text("até \(horaDe(aoVivoAteMs))")
+                    Text("until \(horaDe(aoVivoAteMs))")
                         .font(.footnote)
                         .foregroundColor(corAoVivo)
                 }
             }
 
-            // config atual — espelho de TRACKING_CONFIGS (via IosTrackingService)
+            // current config — mirror of TRACKING_CONFIGS (via IosTrackingService)
             Text(configDescricao)
                 .font(.footnote)
                 .foregroundColor(corTextoSuave)
 
-            Text("\(pontosNaFila) pontos na fila")
+            Text("\(pontosNaFila) points in queue")
                 .font(.subheadline.weight(.semibold))
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -199,10 +199,10 @@ private struct CardParada: View {
             Spacer(minLength: 10)
             switch parada.status {
             case "pendente":
-                Button("Cheguei", action: onCheguei)
+                Button("Arrived", action: onCheguei)
                     .buttonStyle(.borderedProminent)
             case "chegou":
-                Button("Entregue", action: onEntregue)
+                Button("Delivered", action: onEntregue)
                     .buttonStyle(.borderedProminent)
             default:
                 Text("✓")
@@ -228,10 +228,10 @@ private func corDoEstado(_ estado: EstadoTracking) -> Color {
 
 private func nomeEstado(_ estado: EstadoTracking) -> String {
     switch estado {
-    case .parado: return "PARADO"
-    case .emMovimento: return "EM MOVIMENTO"
-    case .aoVivo: return "AO VIVO"
-    case .reserva: return "RESERVA"
+    case .parado: return "STOPPED"
+    case .emMovimento: return "MOVING"
+    case .aoVivo: return "LIVE"
+    case .reserva: return "RESERVE"
     }
 }
 

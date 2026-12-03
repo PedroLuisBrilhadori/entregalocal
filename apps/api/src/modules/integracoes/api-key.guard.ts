@@ -11,15 +11,15 @@ import { Repository } from 'typeorm';
 import { ApiKey } from '../../database/entities/api-key.entity';
 
 export interface RequisicaoComEmpresa extends Request {
-  /** preenchido pelo guard a partir da X-API-Key validada */
+  /** populated by the guard from the validated X-API-Key */
   empresaId?: string;
-  /** id da chave usada (contagem de uso da API de rotas) */
+  /** ID of the key used (routing API usage tracking) */
   apiKeyId?: string;
 }
 
 /**
- * Guard das rotas /integracoes/v1/*: valida X-API-Key (sha256 lookup),
- * resolve o tenant (empresaId) e registra o último uso.
+ * Guard for /integracoes/v1/* routes: validates X-API-Key (sha256 lookup),
+ * resolves the tenant (empresaId), and records last usage.
  */
 @Injectable()
 export class ApiKeyGuard implements CanActivate {
@@ -35,17 +35,17 @@ export class ApiKeyGuard implements CanActivate {
   async canActivate(context: ExecutionContext): Promise<boolean> {
     const req = context.switchToHttp().getRequest<RequisicaoComEmpresa>();
     const bruta = req.header('x-api-key');
-    if (!bruta) throw new UnauthorizedException('X-API-Key ausente');
+    if (!bruta) throw new UnauthorizedException('X-API-Key missing');
 
     const chave = await this.repo.findOneBy({
       chaveHash: ApiKeyGuard.hash(bruta),
       ativo: true,
     });
-    if (!chave) throw new UnauthorizedException('chave inválida ou revogada');
+    if (!chave) throw new UnauthorizedException('invalid or revoked key');
 
     req.empresaId = chave.empresaId;
     req.apiKeyId = chave.id;
-    // último uso fire-and-forget — não atrasa a resposta do parceiro
+    // last usage fire-and-forget — does not delay partner response
     void this.repo.update({ id: chave.id }, { ultimoUsoEm: new Date() }).catch(() => undefined);
     return true;
   }

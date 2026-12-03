@@ -20,26 +20,26 @@ interface ItemNav {
   end?: boolean;
 }
 
-/** Nav da loja (comerciante): dashboard completo de gestão. */
+/** Store nav (merchant): complete management dashboard. */
 const NAV_LOJA: ItemNav[] = [
   { to: '/', label: 'Dashboard', icon: IconDashboard, end: true },
-  { to: '/pedidos', label: 'Pedidos', icon: IconPedidos },
-  { to: '/rotas', label: 'Rotas', icon: IconRotas },
-  { to: '/entregadores', label: 'Entregadores', icon: IconEntregadores },
+  { to: '/pedidos', label: 'Orders', icon: IconPedidos },
+  { to: '/rotas', label: 'Routes', icon: IconRotas },
+  { to: '/entregadores', label: 'Drivers', icon: IconEntregadores },
 ];
 
-/** Nav do motorista (entrega p/ marketplaces): enxuta — não gerencia
- *  entregadores nem dashboard de loja, só o próprio dia e a própria rota. */
+/** Driver nav (delivers for marketplaces): lean — doesn't manage drivers or
+ *  store dashboard, only own day and own route. */
 const NAV_MOTORISTA: ItemNav[] = [
-  { to: '/', label: 'Meu dia', icon: IconSol, end: true },
-  { to: '/rotas', label: 'Minha rota', icon: IconRotas },
-  { to: '/pedidos', label: 'Pedidos', icon: IconPedidos },
+  { to: '/', label: 'My day', icon: IconSol, end: true },
+  { to: '/rotas', label: 'My route', icon: IconRotas },
+  { to: '/pedidos', label: 'Orders', icon: IconPedidos },
 ];
 
 /**
- * Layout do dashboard: sidebar escura fixa (colapsa p/ só ícones em <768px),
- * topbar com a empresa ativa (da sessão ou demo) e o conteúdo claro. Dois
- * conjuntos de nav no mesmo código — loja × motorista (mesmas APIs).
+ * Dashboard layout: fixed dark sidebar (collapses to icons only on <768px),
+ * topbar with active company (session or demo) and light content. Two
+ * nav sets in the same code — store × driver (same APIs).
  */
 export function Layout() {
   const navigate = useNavigate();
@@ -53,7 +53,7 @@ export function Layout() {
 
   function aoSair() {
     sair();
-    queryClient.clear(); // cache da sessão não vaza pro modo demo
+    queryClient.clear(); // session cache doesn't leak to demo mode
     navigate('/login');
   }
 
@@ -93,11 +93,11 @@ export function Layout() {
         </nav>
 
         <div className="hidden border-t border-slate-800 px-4 py-3 text-[11px] leading-relaxed text-slate-500 md:block">
-          piloto Cravinhos/SP
+          Cravinhos/SP pilot
           {demo && (
             <>
               <br />
-              dados de demonstração
+              demo data
             </>
           )}
         </div>
@@ -105,7 +105,7 @@ export function Layout() {
 
       <div className="flex min-h-screen flex-col pl-16 md:pl-56">
         <header className="sticky top-0 z-30 flex h-14 items-center justify-between gap-3 border-b border-slate-200 bg-white px-4 md:px-6">
-          <span className="hidden text-xs text-slate-500 sm:block">Piloto · Cravinhos/SP</span>
+          <span className="hidden text-xs text-slate-500 sm:block">Pilot · Cravinhos/SP</span>
 
           <div className="flex min-w-0 items-center gap-3">
             <div className="flex min-w-0 items-center gap-2.5">
@@ -124,14 +124,14 @@ export function Layout() {
                 onClick={aoSair}
                 className="shrink-0 rounded-lg px-3 py-1.5 text-sm font-medium text-slate-600 transition-colors hover:bg-slate-100 hover:text-slate-900"
               >
-                Sair
+                Log out
               </button>
             ) : (
               <NavLink
                 to="/login"
                 className="shrink-0 rounded-lg bg-teal-600 px-3 py-1.5 text-sm font-semibold text-white transition-colors hover:bg-teal-700"
               >
-                Entrar
+                Log in
               </NavLink>
             )}
           </div>

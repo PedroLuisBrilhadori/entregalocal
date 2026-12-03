@@ -1,21 +1,21 @@
 #!/usr/bin/env python3
-"""Ingesta um track GPX → GeoJSON com traçado, paradas e estatísticas.
+"""Ingests a GPX track → GeoJSON with trace, stops, and statistics.
 
-O que faz:
-  1. parse do GPX (timestamps obrigatórios) e limpeza (pontos redundantes);
-  2. estatísticas (distância, duração, tempo em movimento, velocidades);
-  3. detecção de paradas: pontos lentos (dwell) OU gap temporal com pouco
-     deslocamento (apps com auto-detect não gravam parado);
+What it does:
+  1. GPX parse (mandatory timestamps) and cleaning (redundant points);
+  2. statistics (distance, duration, moving time, speeds);
+  3. stop detection: slow points (dwell) OR time gap with little
+     displacement (apps with auto-detect do not record while stopped);
   4. GeoJSON: LineString tipo=tracado + Points tipo=parada (+ props.stats);
-  5. opcional: exporta/funde para o site do onibus (aba Mapa).
+  5. optional: exports/merges into the bus site (Map tab).
 
-Uso:
+Usage:
   ingestar_track.py <track.gpx> --check
   ingestar_track.py <track.gpx>
   ingestar_track.py <track.gpx> --exportar-onibus ../onibus/site --linha cravinhos --sentido ida
 
-Convenção do nome (parseada p/ defaults): AAAA-MM-DD_linha_sentido_via(_obs).gpx
-Exit codes: 0 ok · 2 uso/pré-requisito · 3 erro de processamento.
+Filename convention (parsed for defaults): YYYY-MM-DD_line_direction_variant(_obs).gpx
+Exit codes: 0 ok · 2 usage/prerequisite · 3 processing error.
 """
 
 from __future__ import annotations
@@ -30,12 +30,12 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from lib.geo import (GpxError, distancia_total, feature_linha, feature_ponto,  # noqa: E402
                      fc, haversine, parse_gpx, velocidades)
 
-VEL_PARADA_MS = 1.5     # abaixo disso, "parado"
-MIN_DWELL_S = 20        # sustain mínimo para contar parada
-RAIO_PARADA_M = 60.0    # pontos de parada a menos de 60 m = mesma parada
-GAP_PARADA_S = 25.0     # gap temporal com deslocamento curto = parada (auto-detect)
-GAP_DESLOC_M = 80.0     # deslocamento máximo aceito no caso gap
-FINO_MIN_M = 5.0        # no traçado, remove pontos que andaram < 5 m
+VEL_PARADA_MS = 1.5     # below this, "stopped"
+MIN_DWELL_S = 20        # minimum sustain to count as stop
+RAIO_PARADA_M = 60.0    # stop points less than 60 m apart = same stop
+GAP_PARADA_S = 25.0     # time gap with short displacement = stop (auto-detect)
+GAP_DESLOC_M = 80.0     # max displacement accepted for gap case
+FINO_MIN_M = 5.0        # in trace, removes points moved < 5 m
 
 
 def _limpar(pontos: list[dict]) -> list[dict]:
@@ -63,10 +63,10 @@ def _stats(pontos: list[dict]) -> dict:
 
 
 def _candidatos_parada(pontos: list[dict]) -> list[dict]:
-    """Índices candidato a parada pelos dois sinais (dwell e gap)."""
+    """Stop candidate indices via both signals (dwell and gap)."""
     vels = velocidades(pontos)
     cands: set[int] = set()
-    # sinal 1: sequência de pontos lentos
+    # signal 1: sequence of slow points
     corrida: list[int] = []
     for i, v in enumerate(vels):
         if v < VEL_PARADA_MS:
@@ -81,7 +81,7 @@ def _candidatos_parada(pontos: list[dict]) -> list[dict]:
         dur = (pontos[-1]["t"] - pontos[corrida[0]]["t"]).total_seconds()
         if dur >= MIN_DWELL_S:
             cands.update(corrida)
-    # sinal 2: gap temporal com pouco deslocamento
+    # signal 2: time gap with little displacement
     for i in range(len(pontos) - 1):
         dt = (pontos[i + 1]["t"] - pontos[i]["t"]).total_seconds()
         if dt >= GAP_PARADA_S and haversine(pontos[i], pontos[i + 1]) <= GAP_DESLOC_M:
@@ -91,7 +91,7 @@ def _candidatos_parada(pontos: list[dict]) -> list[dict]:
 
 
 def _detectar_paradas(pontos: list[dict]) -> list[dict]:
-    """Clusteriza candidatos por proximidade (single-linkage, RAIO_PARADA_M)."""
+    """Clusters candidates by proximity (single-linkage, RAIO_PARADA_M)."""
     cands = _candidatos_parada(pontos)
     clusters: list[list[dict]] = []
     for c in cands:
@@ -104,7 +104,7 @@ def _detectar_paradas(pontos: list[dict]) -> list[dict]:
         dur = (bloco[-1]["t"] - bloco[0]["t"]).total_seconds()
         if dur < MIN_DWELL_S and len(bloco) == 2 and \
                 (bloco[1]["t"] - bloco[0]["t"]).total_seconds() < GAP_PARADA_S:
-            continue  # falso positivo curto
+            continue  # short false positive
         lat = sum(p["lat"] for p in bloco) / len(bloco)
         lon = sum(p["lon"] for p in bloco) / len(bloco)
         paradas.append({
@@ -120,7 +120,7 @@ def _detectar_paradas(pontos: list[dict]) -> list[dict]:
 
 
 def _traçado(pontos: list[dict]) -> list[list[float]]:
-    """Coordenadas do traçado, afinadas (remove pontos que andaram < FINO_MIN_M)."""
+    """Trace coordinates, thinned (removes points that moved < FINO_MIN_M)."""
     coords = [[round(pontos[0]["lon"], 6), round(pontos[0]["lat"], 6)]]
     for p in pontos[1:]:
         if haversine({"lat": coords[-1][1], "lon": coords[-1][0]}, p) >= FINO_MIN_M:
@@ -144,7 +144,7 @@ def _defaults_do_nome(arquivo: Path) -> tuple[str | None, str | None, str | None
 
 def _funde_export(caminho: Path, linha: str, sentido: str, via: str | None,
                   features: list[dict], stats: dict, fonte: str) -> dict:
-    """Lê/funde o geojson da linha no site; substitui features do mesmo sentido."""
+    """Reads/merges line geojson on site; replaces features of same direction."""
     if caminho.exists():
         doc = json.loads(caminho.read_text(encoding="utf-8"))
     else:
@@ -166,18 +166,18 @@ def _funde_export(caminho: Path, linha: str, sentido: str, via: str | None,
 
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    ap.add_argument("gpx", help="arquivo .gpx (tracks/raw/...)")
-    ap.add_argument("--check", action="store_true", help="parse+stats de verdade, nada escrito")
+    ap.add_argument("gpx", help=".gpx file (tracks/raw/...)")
+    ap.add_argument("--check", action="store_true", help="real parse+stats, nothing written")
     ap.add_argument("--exportar-onibus", metavar="SITE_DIR",
-                    help="exporta/funde p/ SITE_DIR/geo/<linha>.geojson (aba Mapa)")
-    ap.add_argument("--linha", help="id da linha no site (default: do nome do arquivo)")
-    ap.add_argument("--sentido", choices=["ida", "volta"], help="default: do nome do arquivo")
-    ap.add_argument("--via", choices=["A", "B"], help="variante (só Cravinhos)")
+                    help="exports/merges into SITE_DIR/geo/<linha>.geojson (Map tab)")
+    ap.add_argument("--linha", help="line id on site (default: from filename)")
+    ap.add_argument("--sentido", choices=["ida", "volta"], help="default: from filename")
+    ap.add_argument("--via", choices=["A", "B"], help="variant (Cravinhos only)")
     args = ap.parse_args()
 
     arq = Path(args.gpx)
     if not arq.is_file():
-        print(f"✗ não achei {arq}")
+        print(f"✗ not found {arq}")
         return 2
 
     linha_def, sentido_def, via_def = _defaults_do_nome(arq)
@@ -196,16 +196,16 @@ def main() -> int:
         return 3
 
     print(f"── {arq.name} ──")
-    print(f"  pontos: {stats['pontos']} · distância: {stats['distancia_km']} km · "
-          f"duração: {stats['duracao_min']} min · em movimento: {stats['movendo_min']} min")
-    print(f"  vel média: {stats['vel_media_kmh']} km/h · máx: {stats['vel_max_kmh']} km/h")
-    print(f"  paradas detectadas: {len(paradas)}")
+    print(f"  points: {stats['pontos']} · distance: {stats['distancia_km']} km · "
+          f"duration: {stats['duracao_min']} min · moving: {stats['movendo_min']} min")
+    print(f"  avg speed: {stats['vel_media_kmh']} km/h · max: {stats['vel_max_kmh']} km/h")
+    print(f"  detected stops: {len(paradas)}")
     for p in paradas:
         h = p["inicio"][11:16]
         print(f"    #{p['ordem']:02d} {h} UTC · {p['duracao_s']:>3}s · {p['n_pontos']} pts")
 
     if args.check:
-        print("✓ --check: nada escrito")
+        print("✓ --check: nothing written")
         return 0
 
     saida_dir = arq.parents[1] / "processados" if arq.parent.name == "raw" else arq.parent
@@ -213,14 +213,14 @@ def main() -> int:
     features = [feature_linha(coords, {"tipo": "tracado", "sentido": sentido, "via": via,
                                        "fonte": arq.name})]
     features += [feature_ponto(p["lat"], p["lon"],
-                               {"tipo": "parada", "sentido": sentido, **p})
+                                {"tipo": "parada", "sentido": sentido, **p})
                  for p in paradas]
     doc = fc(features, {"fonte": arq.name, "gerado_em": datetime.now(timezone.utc).isoformat(),
                         "stats": stats})
 
     if args.exportar_onibus:
         if not linha or not sentido:
-            print("✗ exportação exige --linha e --sentido (ou nome do arquivo na convenção)")
+            print("✗ export requires --linha and --sentido (or filename following convention)")
             return 2
         site = Path(args.exportar_onibus)
         geo_dir = site / "geo"
@@ -228,7 +228,7 @@ def main() -> int:
         destino = geo_dir / f"{linha}.geojson"
         doc_site = _funde_export(destino, linha, sentido, via, features, stats, arq.name)
         destino.write_text(json.dumps(doc_site, ensure_ascii=False), encoding="utf-8")
-        print(f"✓ exportado → {destino} (sentido '{sentido}' substituído, paradas adicionadas)")
+        print(f"✓ exported → {destino} (direction '{sentido}' replaced, stops added)")
 
     saida_dir.mkdir(parents=True, exist_ok=True)
     saida.write_text(json.dumps(doc, ensure_ascii=False), encoding="utf-8")

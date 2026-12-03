@@ -1,7 +1,7 @@
-# Authentik de TESTE local (login SSO do entregalocal — ver apps/api/.env.example)
-# Não usar em produção: credenciais de dev, sem TLS, dados locais.
-# uso: docker compose -f infra/authentik/docker-compose.yml up -d
-#      UI: http://localhost:9000 (primeiro acesso abre o setup wizard)
+# Local TEST Authentik (entregalocal SSO login — see apps/api/.env.example)
+# Do not use in production: dev credentials, no TLS, local data.
+# usage: docker compose -f infra/authentik/docker-compose.yml up -d
+#      UI: http://localhost:9000 (first access opens setup wizard)
 services:
   authentik-db:
     image: postgres:16-alpine
@@ -23,7 +23,7 @@ services:
     image: redis:7-alpine
     container_name: entregalocal-authentik-redis
     restart: unless-stopped
-    # cache puro: tmpfs evita o bug de xattr btrfs na criação de volume
+    # pure cache: tmpfs avoids btrfs xattr bug on volume creation
     tmpfs:
       - /data
 
@@ -33,9 +33,9 @@ services:
     restart: unless-stopped
     command: server
     ports:
-      - "9000:9000" # http do dev; 9443 (https) conflita com serviço do host
+      - "9000:9000" # dev http; 9443 (https) conflicts with host service
     environment:
-      AUTHENTIK_SECRET_KEY: dev-secret-key-trocar-em-producao
+      AUTHENTIK_SECRET_KEY: dev-secret-key-change-in-production
       AUTHENTIK_REDIS__HOST: authentik-redis
       AUTHENTIK_POSTGRESQL__HOST: authentik-db
       AUTHENTIK_POSTGRESQL__USER: authentik
@@ -43,8 +43,8 @@ services:
       AUTHENTIK_POSTGRESQL__NAME: authentik
       AUTHENTIK_ERROR_REPORTING__ENABLED: "false"
       AUTHENTIK_WEB__WORKERS: "1"
-      # bootstrap do admin no primeiro start (setup sem wizard)
-      AUTHENTIK_BOOTSTRAP_PASSWORD: entregalocal-teste-2026
+      # admin bootstrap on first start (setup without wizard)
+      AUTHENTIK_BOOTSTRAP_PASSWORD: entregalocal-dev-2026
       AUTHENTIK_BOOTSTRAP_EMAIL: admin@entregalocal.dev
     volumes:
       - ./data/media:/media
@@ -56,21 +56,21 @@ services:
         condition: service_started
 
   authentik-worker:
-    # mesma imagem do server — worker é a mesma build com outro command
-    # (imagem "worker" separada bate rate limit anônimo do ghcr)
+    # same image as server — worker is same build with another command
+    # (separate "worker" image hits ghcr anonymous rate limit)
     image: ghcr.io/goauthentik/server:2026.8.6
     container_name: entregalocal-authentik-worker
     restart: unless-stopped
     command: worker
     environment:
-      AUTHENTIK_SECRET_KEY: dev-secret-key-trocar-em-producao
+      AUTHENTIK_SECRET_KEY: dev-secret-key-change-in-production
       AUTHENTIK_REDIS__HOST: authentik-redis
       AUTHENTIK_POSTGRESQL__HOST: authentik-db
       AUTHENTIK_POSTGRESQL__USER: authentik
       AUTHENTIK_POSTGRESQL__PASSWORD: authentik
       AUTHENTIK_POSTGRESQL__NAME: authentik
       AUTHENTIK_ERROR_REPORTING__ENABLED: "false"
-      AUTHENTIK_BOOTSTRAP_PASSWORD: entregalocal-teste-2026
+      AUTHENTIK_BOOTSTRAP_PASSWORD: entregalocal-dev-2026
       AUTHENTIK_BOOTSTRAP_EMAIL: admin@entregalocal.dev
     volumes:
       - ./data/media:/media

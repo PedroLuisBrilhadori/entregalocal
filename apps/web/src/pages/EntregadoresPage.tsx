@@ -11,9 +11,9 @@ const inputCls =
   'w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-teal-500 focus:outline-none focus:ring-2 focus:ring-teal-500/30';
 
 const VEICULOS: Array<{ valor: EntregadorVeiculo; label: string }> = [
-  { valor: 'moto', label: 'Moto' },
-  { valor: 'bicicleta', label: 'Bicicleta' },
-  { valor: 'carro', label: 'Carro' },
+  { valor: 'moto', label: 'Motorcycle' },
+  { valor: 'bicicleta', label: 'Bicycle' },
+  { valor: 'carro', label: 'Car' },
 ];
 
 function NovoEntregadorModal({ open, onClose }: { open: boolean; onClose: () => void }) {
@@ -41,17 +41,17 @@ function NovoEntregadorModal({ open, onClose }: { open: boolean; onClose: () => 
   }
 
   return (
-    <Modal open={open} title="Novo entregador" onClose={onClose}>
+    <Modal open={open} title="New courier" onClose={onClose}>
       <form onSubmit={onSubmit} className="space-y-4">
         <div>
           <label htmlFor="ne-nome" className="mb-1 block text-sm font-medium text-slate-700">
-            Nome <span className="text-rose-500">*</span>
+            Name <span className="text-rose-500">*</span>
           </label>
           <input
             id="ne-nome"
             value={nome}
             onChange={(e) => setNome(e.target.value)}
-            placeholder="Nome do entregador"
+            placeholder="Courier name"
             className={inputCls}
             required
           />
@@ -60,7 +60,7 @@ function NovoEntregadorModal({ open, onClose }: { open: boolean; onClose: () => 
         <div className="grid gap-4 sm:grid-cols-2">
           <div>
             <label htmlFor="ne-tel" className="mb-1 block text-sm font-medium text-slate-700">
-              Telefone <span className="text-rose-500">*</span>
+              Phone <span className="text-rose-500">*</span>
             </label>
             <input
               id="ne-tel"
@@ -74,7 +74,7 @@ function NovoEntregadorModal({ open, onClose }: { open: boolean; onClose: () => 
           </div>
           <div>
             <label htmlFor="ne-veiculo" className="mb-1 block text-sm font-medium text-slate-700">
-              Veículo
+              Vehicle
             </label>
             <select
               id="ne-veiculo"
@@ -95,7 +95,7 @@ function NovoEntregadorModal({ open, onClose }: { open: boolean; onClose: () => 
           <p className="rounded-lg bg-rose-50 px-3 py-2 text-sm text-rose-700 ring-1 ring-inset ring-rose-500/30">
             {mutation.error instanceof Error
               ? mutation.error.message
-              : 'Não foi possível criar o entregador.'}
+              : 'Could not create courier.'}
           </p>
         )}
 
@@ -105,14 +105,14 @@ function NovoEntregadorModal({ open, onClose }: { open: boolean; onClose: () => 
             onClick={onClose}
             className="rounded-lg px-4 py-2 text-sm font-medium text-slate-600 hover:bg-slate-100"
           >
-            Cancelar
+            Cancel
           </button>
           <button
             type="submit"
             disabled={!valido || mutation.isPending}
             className="rounded-lg bg-teal-600 px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-teal-700 disabled:cursor-not-allowed disabled:bg-slate-300"
           >
-            {mutation.isPending ? 'Salvando…' : 'Criar entregador'}
+            {mutation.isPending ? 'Saving…' : 'Create courier'}
           </button>
         </div>
       </form>
@@ -128,8 +128,8 @@ export function EntregadoresPage() {
     <div className="space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="text-xl font-semibold tracking-tight text-slate-900">Entregadores</h1>
-          <p className="text-sm text-slate-500">{entregadores.length} cadastrados na empresa</p>
+          <h1 className="text-xl font-semibold tracking-tight text-slate-900">Couriers</h1>
+          <p className="text-sm text-slate-500">{entregadores.length} registered in the company</p>
         </div>
         <button
           type="button"
@@ -137,7 +137,7 @@ export function EntregadoresPage() {
           className="inline-flex items-center gap-2 rounded-lg bg-teal-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-teal-700"
         >
           <IconPlus className="h-4 w-4" />
-          Novo entregador
+          New courier
         </button>
       </div>
 
@@ -173,11 +173,11 @@ export function EntregadoresPage() {
               {e.consentimentoLocalizacao ? (
                 <p className="inline-flex items-center gap-1.5 text-xs font-medium text-emerald-700">
                   <IconCheck className="h-3.5 w-3.5" />
-                  Consentiu compartilhar localização
+                  Consented to share location
                 </p>
               ) : (
                 <p className="text-xs font-medium text-slate-400">
-                  Sem consentimento de localização
+                  No location consent
                 </p>
               )}
             </div>
@@ -186,8 +186,8 @@ export function EntregadoresPage() {
       </div>
 
       <p className="text-xs text-slate-400">
-        Localização é dado sensível (LGPD): o compartilhamento em tempo real exige consentimento
-        explícito do entregador e a retenção do trajeto bruto é curta.
+        Location is sensitive data (LGPD): real-time sharing requires explicit courier
+        consent and raw route retention is short.
       </p>
 
       <NovoEntregadorModal open={modalAberto} onClose={() => setModalAberto(false)} />

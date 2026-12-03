@@ -7,8 +7,8 @@ export class DespachoController {
   constructor(private readonly service: DespachoService) {}
 
   /**
-   * Pedido pronto na matriz → recomendação de despacho: desviar quem está em
-   * rota (cenário B), esperar retorno natural (A) ou enviar um disponível.
+   * Order ready at store → dispatch recommendation: divert whoever is on
+   * route (scenario B), wait for natural return (A) or send an available one.
    */
   @Post('avaliar-recarga')
   @HttpCode(200)

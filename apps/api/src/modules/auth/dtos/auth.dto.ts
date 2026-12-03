@@ -1,12 +1,12 @@
 import { IsEmail, IsString, MaxLength, MinLength } from 'class-validator';
 
 export class RegistroDto {
-  /** nome da LOJA (vira a empresa) */
+  /** STORE name (becomes the company) */
   @IsString()
   @MaxLength(120)
   empresaNome!: string;
 
-  /** nome da pessoa (dono/operador) */
+  /** person's name (owner/operator) */
   @IsString()
   @MaxLength(120)
   nome!: string;

@@ -14,8 +14,8 @@ export class TelemetriaService {
   ) {}
 
   /**
-   * Recebe o batch (2–5 min de pontos ou disparo por evento). Aceita apenas
-   * de entregador com consentimento vigente — regra LGPD do repo.
+   * Receives the batch (2–5 min of points or event trigger). Accepts only
+   * from delivery drivers with current consent — repo LGPD rule.
    */
   async registrarBatch(dto: TelemetriaBatchDto): Promise<{ aceitos: number }> {
     await this.entregadores.exigirConsentimento(dto.entregadorId);

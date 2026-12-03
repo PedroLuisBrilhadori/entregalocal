@@ -10,8 +10,8 @@ import { IconAlert, IconCamera, IconCheck } from './icons';
 const inputCls =
   'w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-teal-500 focus:outline-none focus:ring-2 focus:ring-teal-500/30';
 
-/** Rascunho da foto em edição — mesmos campos do parser, coordenadas
- *  anuladas quando o endereço muda (a busca no mapa repõe). */
+/** Photo draft being edited — same parser fields, coordinates cleared when
+ *  address changes (map search restores). */
 interface RascunhoEditavel {
   id: number;
   nome: string;
@@ -21,10 +21,10 @@ interface RascunhoEditavel {
 }
 
 /**
- * Captura do lote por foto (coração do modo motorista — a loja também usa,
- * no "Adicionar por foto" da página de pedidos): fotografa a comanda →
- * OCR + parser na API → rascunhos EDITÁVEIS (nome, endereço, coordenada) →
- * um clique cria os pedidos e já monta a rota do próprio entregador.
+ * Batch photo capture (heart of driver mode — store also uses it in
+ * "Add by photo" on orders page): photographs order slip → OCR + parser in
+ * API → EDITABLE drafts (name, address, coordinate) → one click creates
+ * orders and builds the driver's own route.
  */
 export function CapturaFoto() {
   const queryClient = useQueryClient();
@@ -63,9 +63,9 @@ export function CapturaFoto() {
 
   const confirmar = useMutation({
     mutationFn: async (): Promise<CapturaConfirmarResultado> => {
-      // entregador próprio da conta (idempotente — cria no 1º uso): é pra
-      // quem a rota do lote é planejada
-      const entregador = await capturaApi.entregadorProprio(usuario?.nome ?? 'Motorista');
+      // account's own driver (idempotent — creates on 1st use): who the batch
+      // route is planned for
+      const entregador = await capturaApi.entregadorProprio(usuario?.nome ?? 'Driver');
       return capturaApi.captura.confirmar({
         empresaId,
         rascunhos: rascunhos.map((r) => ({
@@ -79,11 +79,11 @@ export function CapturaFoto() {
       });
     },
     onSuccess: () => {
-      // pedidos viraram rota; o entregador próprio pode ter acabado de nascer
+      // orders became route; own driver may have just been created
       void queryClient.invalidateQueries({ queryKey: ['pedidos'] });
       void queryClient.invalidateQueries({ queryKey: ['rotas'] });
       void queryClient.invalidateQueries({ queryKey: ['entregadores'] });
-      setRascunhos([]); // viraram pedidos — o banner verde resume o resultado
+      setRascunhos([]); // became orders — green banner summarizes result
       setTextoOcr(null);
     },
   });
@@ -94,21 +94,21 @@ export function CapturaFoto() {
 
   function aoEscolherFoto(arquivo: File | undefined) {
     if (!arquivo) return;
-    confirmar.reset(); // nova foto: banner do resultado anterior sai
+    confirmar.reset(); // new photo: previous result banner goes away
     setRascunhos([]);
     setTextoOcr(null);
     setErroBusca(null);
     const leitor = new FileReader();
     leitor.onload = () => {
       const dataUrl = String(leitor.result ?? '');
-      // API espera base64 puro — sem o prefixo `data:image/...;base64,`
+      // API expects pure base64 — without `data:image/...;base64,` prefix
       foto.mutate(dataUrl.slice(dataUrl.indexOf(',') + 1));
     };
     leitor.readAsDataURL(arquivo);
   }
 
-  /** Edita o endereço: coordenada anterior não vale mais — só volta com a
-   *  busca no mapa (reusa o mesmo proxy do autocomplete de pedidos). */
+  /** Edits address: previous coordinate no longer valid — only returns with map
+   *  search (reuses same proxy as order autocomplete). */
   function editarEndereco(id: number, endereco: string) {
     setRascunhos((atual) =>
       atual.map((r) => (r.id === id ? { ...r, endereco, lat: null, lon: null } : r)),
@@ -125,7 +125,7 @@ export function CapturaFoto() {
       if (resultados.length === 0) {
         setErroBusca({
           id,
-          mensagem: 'Não achamos esse endereço no mapa — confira rua e número.',
+          mensagem: "We couldn't find this address on the map — check street and number.",
         });
       } else {
         const melhor = resultados[0];
@@ -136,7 +136,7 @@ export function CapturaFoto() {
         );
       }
     } catch {
-      setErroBusca({ id, mensagem: 'A busca falhou — verifique a conexão e tente de novo.' });
+      setErroBusca({ id, mensagem: 'Search failed — check connection and try again.' });
     } finally {
       setBuscandoId(null);
     }
@@ -152,9 +152,9 @@ export function CapturaFoto() {
           <IconCamera className="h-4 w-4" />
         </span>
         <div>
-          <h2 className="text-sm font-semibold text-slate-900">Capturar por foto</h2>
+          <h2 className="text-sm font-semibold text-slate-900">Capture by photo</h2>
           <p className="text-xs text-slate-500">
-            Fotografe a comanda ou a lista do marketplace — a gente lê e monta os rascunhos.
+            Photograph the order slip or marketplace list — we read it and build drafts.
           </p>
         </div>
       </div>
@@ -162,7 +162,7 @@ export function CapturaFoto() {
       {ocrDesligado && (
         <p className="mb-3 flex items-start gap-2 rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-800 ring-1 ring-inset ring-amber-500/30">
           <IconAlert className="mt-0.5 h-4 w-4 shrink-0" />
-          OCR não configurado no servidor — a captura por foto está desativada.
+          OCR not configured on server — photo capture is disabled.
         </p>
       )}
 
@@ -175,7 +175,7 @@ export function CapturaFoto() {
               : 'border-slate-300 bg-slate-50 hover:border-teal-400 hover:bg-teal-50/50'
         }`}
       >
-        {/* capture="environment": no celular abre a câmera traseira direto */}
+        {/* capture="environment": on mobile opens rear camera directly */}
         <input
           type="file"
           accept="image/*"
@@ -184,17 +184,17 @@ export function CapturaFoto() {
           disabled={ocrDesligado}
           onChange={(e) => {
             aoEscolherFoto(e.target.files?.[0]);
-            e.target.value = ''; // mesma foto de novo → onChange dispara igual
+            e.target.value = ''; // same photo again → onChange fires anyway
           }}
         />
         {foto.isPending ? (
-          <span className="animate-pulse text-sm font-medium text-teal-700">lendo a foto…</span>
+          <span className="animate-pulse text-sm font-medium text-teal-700">reading photo...</span>
         ) : (
           <>
             <IconCamera className="h-8 w-8 text-teal-600" />
-            <span className="text-sm font-semibold text-slate-800">Fotografar a lista de entregas</span>
+            <span className="text-sm font-semibold text-slate-800">Photograph delivery list</span>
             <span className="text-xs text-slate-500">
-              No celular a câmera abre direto — depois você confere os endereços.
+              On mobile the camera opens directly — then you check the addresses.
             </span>
           </>
         )}
@@ -202,7 +202,7 @@ export function CapturaFoto() {
 
       {foto.isError && (
         <p className="mt-3 rounded-lg bg-rose-50 px-3 py-2 text-sm text-rose-700 ring-1 ring-inset ring-rose-500/30">
-          {foto.error instanceof Error ? foto.error.message : 'Não foi possível ler a foto.'}
+          {foto.error instanceof Error ? foto.error.message : 'Could not read photo.'}
         </p>
       )}
 
@@ -212,11 +212,11 @@ export function CapturaFoto() {
             <IconCheck className="h-4 w-4 shrink-0" />
             <span>
               <strong className="font-semibold">
-                {criados} pedido{criados === 1 ? '' : 's'}
+                {criados} order{criados === 1 ? '' : 's'}
               </strong>
-              {rota ? ` · rota de ${rota.duracaoMin} min pronta` : ' criado(s)'}
+              {rota ? ` · ${rota.duracaoMin} min route ready` : ' created'}
               {confirmar.data.ignorados > 0 &&
-                ` · ${confirmar.data.ignorados} sem coordenada ficaram de fora`}
+                ` · ${confirmar.data.ignorados} without coordinate were left out`}
             </span>
           </span>
           {rota && (
@@ -224,7 +224,7 @@ export function CapturaFoto() {
               to="/rotas"
               className="shrink-0 rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-emerald-700"
             >
-              ver rota
+              view route
             </Link>
           )}
         </div>
@@ -233,7 +233,7 @@ export function CapturaFoto() {
       {rascunhos.length > 0 && (
         <div className="mt-4 space-y-3">
           <p className="text-sm font-medium text-slate-700">
-            {rascunhos.length} entrega{rascunhos.length === 1 ? '' : 's'} na foto — confira antes de criar:
+            {rascunhos.length} deliver{rascunhos.length === 1 ? 'y' : 'ies'} in photo — check before creating:
           </p>
           <ul className="space-y-3">
             {rascunhos.map((r) => (
@@ -245,14 +245,14 @@ export function CapturaFoto() {
                       atual.map((x) => (x.id === r.id ? { ...x, nome: e.target.value } : x)),
                     )
                   }
-                  placeholder="Nome de quem vai receber"
+                  placeholder="Recipient name"
                   className={inputCls}
                 />
                 <div className="flex gap-2">
                   <input
                     value={r.endereco}
                     onChange={(e) => editarEndereco(r.id, e.target.value)}
-                    placeholder="Rua, número, bairro"
+                    placeholder="Street, number, neighborhood"
                     className={inputCls}
                   />
                   <button
@@ -261,7 +261,7 @@ export function CapturaFoto() {
                     disabled={buscandoId === r.id || r.endereco.trim().length < 3}
                     className="shrink-0 rounded-lg bg-white px-3 text-xs font-semibold text-teal-700 ring-1 ring-slate-300 transition-colors hover:bg-teal-50 disabled:cursor-not-allowed disabled:opacity-50"
                   >
-                    {buscandoId === r.id ? 'buscando…' : 'busca no mapa'}
+                    {buscandoId === r.id ? 'searching...' : 'search on map'}
                   </button>
                 </div>
                 {r.lat != null && r.lon != null ? (
@@ -270,7 +270,7 @@ export function CapturaFoto() {
                   </span>
                 ) : (
                   <span className="inline-flex items-center rounded-full bg-amber-50 px-2 py-0.5 text-xs font-medium text-amber-800 ring-1 ring-inset ring-amber-500/30">
-                    sem coordenada — edite o endereço
+                    without coordinate — edit address
                   </span>
                 )}
                 {erroBusca?.id === r.id && (
@@ -284,15 +284,15 @@ export function CapturaFoto() {
 
       {textoOcr != null && rascunhos.length === 0 && !confirmar.data && (
         <p className="mt-3 rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-800 ring-1 ring-inset ring-amber-500/30">
-          Lemos a foto, mas não encontramos entregas nela — tente uma foto mais próxima e nítida.
+          We read the photo, but found no deliveries in it — try a closer and sharper photo.
         </p>
       )}
 
       {textoOcr != null && (
         <details className="mt-3 text-xs text-slate-500">
-          <summary className="cursor-pointer select-none hover:text-slate-700">ver texto lido</summary>
+          <summary className="cursor-pointer select-none hover:text-slate-700">view read text</summary>
           <pre className="mt-2 max-h-48 overflow-auto whitespace-pre-wrap rounded-lg bg-slate-50 p-3 text-slate-600 ring-1 ring-slate-200">
-            {textoOcr === '' ? '(a foto não tinha texto)' : textoOcr}
+            {textoOcr === '' ? '(photo had no text)' : textoOcr}
           </pre>
         </details>
       )}
@@ -305,12 +305,12 @@ export function CapturaFoto() {
             disabled={validos.length === 0 || confirmar.isPending}
             className="w-full rounded-lg bg-teal-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-teal-700 disabled:cursor-not-allowed disabled:bg-slate-300"
           >
-            {confirmar.isPending ? 'Criando pedidos…' : 'Criar pedidos e montar rota'}
+            {confirmar.isPending ? 'Creating orders...' : 'Create orders and build route'}
           </button>
           {rascunhos.length > validos.length && (
             <p className="text-xs text-slate-400">
-              {rascunhos.length - validos.length} sem coordenada{' '}
-              {rascunhos.length - validos.length === 1 ? 'fica' : 'ficam'} de fora da rota.
+              {rascunhos.length - validos.length} without coordinate{' '}
+              {rascunhos.length - validos.length === 1 ? 'is' : 'are'} left out of the route.
             </p>
           )}
         </div>
@@ -320,7 +320,7 @@ export function CapturaFoto() {
         <p className="mt-3 rounded-lg bg-rose-50 px-3 py-2 text-sm text-rose-700 ring-1 ring-inset ring-rose-500/30">
           {confirmar.error instanceof Error
             ? confirmar.error.message
-            : 'Não foi possível criar os pedidos.'}
+            : 'Could not create orders.'}
         </p>
       )}
     </div>

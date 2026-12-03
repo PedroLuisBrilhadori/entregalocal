@@ -1,24 +1,24 @@
-# API de Rotas (Routing-as-a-Service)
+# Routing API (Routing-as-a-Service)
 
-> Produto (decisão 2026-11-21): além do SaaS de entregas, vendemos **o mapa
-> e o roteador de Cravinhos via API** — malha viária real (OSRM self-hosted),
-> geocoding com cache e otimização de paradas (TSP). Quem compra: outros
-> sistemas de gestão, lotéricas, farmácias, qualquer app local que precise
-> de distância/ETA/ordem-ótima sem montar infra própria.
+> Product (decision 2026-11-21): beyond the delivery SaaS, we sell **the map
+> and router of Cravinhos via API** — real road network (self-hosted OSRM),
+> geocoding with cache, and stop optimization (TSP). Buyers: other
+> management systems, lottery shops, pharmacies, any local app needing
+> distance/ETA/optimal order without setting up own infrastructure.
 
-## Autenticação
+## Authentication
 
-Header `X-API-Key` (mesma chave da integração de pedidos; emissão via
+Header `X-API-Key` (same key as order integration; issuance via
 `POST /empresas/:id/chaves-api`).
 
-- Sem chave / inválida → **401**
-- Rate limit: **60 req/min** por chave (janela deslizante) → 429/503
-- Cada chamada incrementa `ApiKey.usosTotal` (base do faturamento por uso —
-  fase 2; `otimizar` custa 2 unidades)
+- Missing / invalid key → **401**
+- Rate limit: **60 req/min** per key (sliding window) → 429/503
+- Each call increments `ApiKey.usosTotal` (basis for usage billing —
+  phase 2; `optimize` costs 2 units)
 
 ## Endpoints
 
-### POST /api/v1/rota — distância, duração e geometria
+### POST /api/v1/rota — distance, duration and geometry
 
 ```bash
 curl -X POST http://localhost:3000/api/v1/rota \
@@ -27,11 +27,11 @@ curl -X POST http://localhost:3000/api/v1/rota \
 # → { "distanciaM": 1318, "duracaoS": 209, "geometria": { "type": "LineString", "coordinates": [...24 pts] } }
 ```
 
-### POST /api/v1/matriz — N×N durações (s)
+### POST /api/v1/matriz — N×N durations (s)
 
 Body: `{ "pontos": [{lat,lon}...2..50] }` → `{ "durations": [[0,...],...] }`.
 
-### POST /api/v1/otimizar — mande os pontos, receba a ordem ótima ⭐
+### POST /api/v1/otimizar — send points, receive optimal order ⭐
 
 ```bash
 curl -X POST http://localhost:3000/api/v1/otimizar \
@@ -46,27 +46,27 @@ curl -X POST http://localhost:3000/api/v1/otimizar \
 #     "estrategia": "otima", "retornar": true }
 ```
 
-- `ordem`: índices das paradas (0-based, na ordem em que entraram) na
-  sequência ótima de visita
-- `estrategia`: `"heuristica"` (NN+2-opt, ilimitado) ou `"otima"`
-  (**Held-Karp exato**, ≤15 paradas; acima disso cai na heurística)
-- `retornar` (default `true`): jornada fecha na origem — `duracaoTotalMin`
-  inclui a perna final; ETAs sempre até cada parada
+- `ordem`: stop indices (0-based, in input order) in the optimal visit
+  sequence
+- `estrategia`: `"heuristica"` (NN+2-opt, unlimited) or `"otima"`
+  (**exact Held-Karp**, ≤15 stops; above that falls back to heuristic)
+- `retornar` (default `true`): trip closes at origin — `duracaoTotalMin`
+  includes the final leg; ETAs always up to each stop
 
-### GET /api/v1/geocode?q= — endereço → coordenadas
+### GET /api/v1/geocode?q= — address → coordinates
 
-Proxy Nominatim com cache local de 30 dias (viewbox de Cravinhos).
-`GET /api/v1/geocode?q=Praça Cravinhos SP` → `[{label, lat, lon, tipo}]`.
+Nominatim proxy with 30-day local cache (Cravinhos viewbox).
+`GET /api/v1/geocode?q=Praca Cravinhos SP` → `[{label, lat, lon, tipo}]`.
 
-## Degradação e limites
+## Degradation and Limits
 
-- Sem OSRM no ar (`infra/` profile `routing`): endpoints de rota/matriz/otimizar
-  respondem **503** honesto — produto pago não inventa resposta
-- Cobertura do grafo: bbox da sede urbana (docs/mapa-cravinhos.md); destinos
-  fora do box retornam erro do roteador
-- Rate limiter é em memória (uma instância); Redis quando escalar
+- OSRM down (`infra/` profile `routing`): route/matrix/optimize endpoints
+  respond with honest **503** — paid product doesn't fake answers
+- Graph coverage: urban center bbox (`docs/mapa-cravinhos.md`); destinations
+  outside the box return router error
+- Rate limiter is in-memory (single instance); Redis when scaling
 
-## Preço (proposta, fase 2)
+## Pricing (proposal, phase 2)
 
-Plano por volume: ex. R$ 49/mês com 5.000 unidades + R$ 0,01/unidade
-excedente (rota=1, otimizar=2, geocode=1, matriz=1). `usosTotal` já acumula.
+Volume plan: e.g. R$ 49/month with 5,000 units + R$ 0.01/extra unit
+(route=1, optimize=2, geocode=1, matrix=1). `usosTotal` accumulates already.

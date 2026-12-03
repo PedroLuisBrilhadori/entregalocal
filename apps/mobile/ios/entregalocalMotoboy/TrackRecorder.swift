@@ -2,32 +2,32 @@ import CoreLocation
 import Foundation
 import UIKit
 
-// Gravador de trajeto (PoC rotas/ — mapear as linhas de ônibus da região).
+// Track recorder (rotas/ PoC — map regional bus lines).
 //
-// PROPÓSITO DIFERENTE da jornada: o TrackingService rastreia ENTREGAS com a
-// TrackingPolicy (bateria é requisito nível 0). Este gravador existe para a
-// COLETA de traçados (fase 1 de rotas/): uma corrida de ônibus, ~40-50 min,
-// registrando geometria boa o suficiente para traçado + detecção de paradas
-// no pipeline Python (`rotas/scripts/ingestar_track.py`). Por ser uso curto
-// e explícito, aqui o GPS fica Best durante a gravação — sem policy no meio.
+// DIFFERENT PURPOSE from shift tracking: TrackingService tracks DELIVERIES
+// using TrackingPolicy (battery is tier-0 requirement). This recorder is for
+// track COLLECTION (phase 1 of rotas/): a ~40-50 min bus trip, recording
+// geometry accurate enough for route tracing + stop detection in the Python
+// pipeline (`rotas/scripts/ingestar_track.py`). Because usage is short and
+// explicit, GPS stays on Best during recording — no policy in between.
 //
-// Convenção do pipeline (rotas/docs/protocolo-coleta.md):
-//   AAAA-MM-DD_linha_sentido[_via].gpx  →  ex.: 2026-11-23_cravinhos_ida_B.gpx
+// Pipeline convention (rotas/docs/protocolo-coleta.md):
+//   YYYY-MM-DD_linha_sentido[_via].gpx  →  e.g. 2026-11-23_cravinhos_ida_B.gpx
 //
-// Bateria/comportamento:
-//  - distanceFilter 5 m: ônibus parado não gera callback (gap temporal é o
-//    sinal de parada — o pipeline detecta por dwell OU gap);
-//  - pausesLocationUpdatesAutomatically ligado: pausa longa economiza GPS;
-//  - allowsBackgroundLocationUpdates só com autorização Always (senão o iOS
-//    derruba o app) — com ela, dá pra travar o tela durante a corrida;
-//  - showsBackgroundLocationIndicator: barra azul honesta (LGPD — fica
-//    visível que o aparelho está gravando);
-//  - tela acordada durante a gravação (idle timer off) — desliga ao parar.
+// Battery/behavior:
+//  - distanceFilter 5 m: stopped bus emits no callbacks (time gap is the stop
+//    signal — the pipeline detects stops by dwell OR gap);
+//  - pausesLocationUpdatesAutomatically enabled: long pauses save GPS power;
+//  - allowsBackgroundLocationUpdates only with Always authorization (otherwise
+//    iOS kills the app) — with Always, the screen can be locked during the trip;
+//  - showsBackgroundLocationIndicator: honest blue bar (LGPD — makes it visible
+//    that the device is recording);
+//  - screen stays awake during recording (idle timer off) — re-enabled on stop.
 //
-// LGPD: o track é dado pessoal de localização. Fica no sandbox do app até a
-// pessoa EXPORTAR (share) ou DESCARTAR — nada sai do aparelho sozinho.
+// LGPD: the track is personal location data. It stays in the app sandbox until
+// the user EXPORTS (share) or DISCARDS it — nothing leaves the device on its own.
 
-// MARK: - ponto gravado
+// MARK: - recorded point
 
 struct PontoGravado {
     let lat: Double
@@ -36,12 +36,12 @@ struct PontoGravado {
     let t: Date
 }
 
-// MARK: - configuração da corrida (entra no nome do arquivo)
+// MARK: - trip configuration (used in filename)
 
 struct ConfigCorrida: Equatable {
     var linha: String = "cravinhos"   // cravinhos | jardinopolis
     var sentido: String = "ida"       // ida | volta
-    var via: String = ""              // "" | A | B (só cravinhos)
+    var via: String = ""              // "" | A | B (cravinhos only)
 
     var nomeArquivo: String {
         let df = DateFormatter()
@@ -52,7 +52,7 @@ struct ConfigCorrida: Equatable {
     }
 }
 
-// MARK: - estado publicado p/ UI
+// MARK: - state published for UI
 
 struct RecorderUiState {
     var gravando = false
@@ -60,13 +60,13 @@ struct RecorderUiState {
     var pontos: Int = 0
     var distanciaM: Double = 0
     var iniciadoEm: Date?
-    /// último GPX gravado (parado) — para exportar/descartar na UI
+    /// last recorded GPX (when stopped) — for export/discard in UI
     var ultimoArquivo: URL?
-    /// feedback do último parar() ("salvo em ..." / "curta demais — descartada")
+    /// feedback from the last parar() ("GPX saved: ..." / "Trip too short — discarded")
     var aviso: String?
 }
 
-// MARK: - gravador
+// MARK: - recorder
 
 final class TrackRecorder: NSObject, ObservableObject, CLLocationManagerDelegate {
 
@@ -77,8 +77,8 @@ final class TrackRecorder: NSObject, ObservableObject, CLLocationManagerDelegate
     private var distanciaM: Double = 0
 
     private enum Constantes {
-        /// filtro de acurácia (protocolo: 15 m no GPS Logger; 30 é tolerante
-        /// p/ embarque sob marquise) — pior que isso, descarta o fix
+        /// accuracy filter (protocol: 15 m in GPS Logger; 30 m is tolerant for
+        /// boarding under awnings) — worse than this, drop the fix
         static let acuraciaMaxM: CLLocationAccuracy = 30
         static let filtroDistanciaM: CLLocationDistance = 5
     }
@@ -92,18 +92,18 @@ final class TrackRecorder: NSObject, ObservableObject, CLLocationManagerDelegate
         locationManager.pausesLocationUpdatesAutomatically = true
     }
 
-    // MARK: ciclo gravar/parar
+    // MARK: record/stop lifecycle
 
     func iniciar() {
         guard !ui.gravando else { return }
         ui.aviso = nil
-        // autorização: Always libera gravação com tela travada; WhenInUse
-        // ainda serve com o app aberto (PoC em campo aceita os dois)
+        // authorization: Always enables recording with locked screen; WhenInUse
+        // still works with the app open (field PoC accepts both)
         let auth = locationManager.authorizationStatus
         switch auth {
         case .notDetermined:
             locationManager.requestAlwaysAuthorization()
-            return // o delegate chama didFinish com a resposta; usuário re-toca Iniciar
+            return // delegate receives the answer; user taps Start again
         case .denied, .restricted:
             return
         default:
@@ -117,7 +117,7 @@ final class TrackRecorder: NSObject, ObservableObject, CLLocationManagerDelegate
         ui.ultimoArquivo = nil
         ui.gravando = true
         if auth == .authorizedAlways {
-            // background real (tela travada) exige Always + bg mode location
+            // real background (locked screen) requires Always + bg mode location
             locationManager.allowsBackgroundLocationUpdates = true
             locationManager.showsBackgroundLocationIndicator = true
         }
@@ -125,7 +125,7 @@ final class TrackRecorder: NSObject, ObservableObject, CLLocationManagerDelegate
         locationManager.startUpdatingLocation()
     }
 
-    /// Para e grava o GPX; devolve a URL do arquivo (nil se vazio demais).
+    /// Stops and writes the GPX; returns the file URL (nil if too short/empty).
     @discardableResult
     func parar() -> URL? {
         guard ui.gravando else { return nil }
@@ -136,18 +136,18 @@ final class TrackRecorder: NSObject, ObservableObject, CLLocationManagerDelegate
         guard pontos.count >= 10 else {
             pontos = []
             ui.iniciadoEm = nil
-            ui.aviso = "Corrida curta demais (\(ui.pontos) pontos) — descartada"
+            ui.aviso = "Trip too short (\(ui.pontos) points) — discarded"
             ui.pontos = 0
             ui.distanciaM = 0
-            return nil // corrida descartável — nem arquivo cria
+            return nil // discardable trip — do not even create a file
         }
         let url = escreverGpx()
         ui.ultimoArquivo = url
-        ui.aviso = url.map { "GPX salvo: \($0.lastPathComponent)" }
+        ui.aviso = url.map { "GPX saved: \($0.lastPathComponent)" }
         return url
     }
 
-    /// Descarta o último GPX gravado (LGPD: saída explícita).
+    /// Discards the last recorded GPX (LGPD: explicit exit).
     func descartarUltimo() {
         if let url = ui.ultimoArquivo {
             try? FileManager.default.removeItem(at: url)
@@ -156,7 +156,7 @@ final class TrackRecorder: NSObject, ObservableObject, CLLocationManagerDelegate
     }
 
     func atualizarConfig(_ nova: ConfigCorrida) {
-        guard !ui.gravando else { return } // nome do arquivo congela ao iniciar
+        guard !ui.gravando else { return } // filename freezes on start
         ui.config = nova
     }
 
@@ -181,20 +181,20 @@ final class TrackRecorder: NSObject, ObservableObject, CLLocationManagerDelegate
             }
             pontos.append(ponto)
         }
-        // publicação única por lote (didUpdate pode entregar vários fixes)
+        // single publish per batch (didUpdate can deliver multiple fixes)
         ui.pontos = pontos.count
         ui.distanciaM = distanciaM
     }
 
     func locationManager(_ manager: CLLocationManager, didFailWithError error: Error) {
-        // GPS temporariamente indisponível (túnel? indoor?) — mantém gravando;
-        // o gap entra no track e o pipeline trata como sinal de parada/pausa.
-        NSLog("[TrackRecorder] CLLocationManager falhou: \(error.localizedDescription)")
+        // GPS temporarily unavailable (tunnel? indoor?) — keep recording;
+        // the gap enters the track and the pipeline treats it as a stop/pause signal.
+        NSLog("[TrackRecorder] CLLocationManager failed: \(error.localizedDescription)")
     }
 
     func locationManagerDidChangeAuthorization(_ manager: CLLocationManager) {
-        // resposta do requestAlwaysAuthorization — nada a fazer aqui; a pessoa
-        // re-toca "Iniciar" (fluxo explícito da PoC)
+        // response to requestAlwaysAuthorization — nothing to do here; the user
+        // taps "Start" again (explicit PoC flow)
     }
 
     // MARK: GPX
@@ -230,7 +230,7 @@ final class TrackRecorder: NSObject, ObservableObject, CLLocationManagerDelegate
             try xml.write(to: url, atomically: true, encoding: .utf8)
             return url
         } catch {
-            NSLog("[TrackRecorder] falha ao gravar GPX: \(error.localizedDescription)")
+            NSLog("[TrackRecorder] failed to write GPX: \(error.localizedDescription)")
             return nil
         }
     }

@@ -1,160 +1,160 @@
-# iOS — app do motoboy (SwiftUI + shared KMP)
+# iOS — courier app (SwiftUI + KMP shared)
 
-App Swift/SwiftUI que consome a lib compartilhada `../shared` (KMP) via
-CocoaPods — espelho do app Android (`../android`): mesma `TrackingPolicy`
-como fonte de verdade, adapters nativos iOS (CoreLocation, CoreMotion,
-UIDevice) e mesma tela "Jornada de hoje" (dark). Decisão de fundo:
+Swift/SwiftUI app that consumes the `../shared` (KMP) shared library via
+CocoaPods — mirror of the Android app (`../android`): same `TrackingPolicy`
+as the source of truth, native iOS adapters (CoreLocation, CoreMotion,
+UIDevice), and the same "Today's shift" screen (dark mode). Background decision:
 [`../../../docs/decisao-mobile-kmp.md`](../../../docs/decisao-mobile-kmp.md)
-· regras de bateria: [`../../../docs/concepcao.md`](../../../docs/concepcao.md) §5.
+· battery rules: [`../../../docs/concepcao.md`](../../../docs/concepcao.md) §5.
 
-Divisão (idêntica ao Android): **toda decisão de taxa/estado fica na
-`TrackingPolicy` (shared, pura, testada em commonTest); o iOS só reporta
-eventos e executa comandos.**
+Division (identical to Android): **all rate/state decisions reside in
+`TrackingPolicy` (shared, pure, tested in commonTest); iOS only reports
+events and executes commands.**
 
-| Evento da policy | Adapter iOS (`IosTrackingService.swift`) |
+| Policy event | iOS adapter (`IosTrackingService.swift`) |
 |---|---|
-| `MovimentoDetectado(movendo)` | `CMMotionActivityManager` — automotive/cycling/walking/running = movendo; stationary prolongado (2 leituras) = parou |
-| `ChegouNaParada` / `SaiuDaParada` | `CLCircularRegion` raio 100 m nas (mock de Cravinhos) — `didEnterRegion`/`didExitRegion`, zero polling |
-| `NivelBateria(nivel)` | `UIDevice.batteryLevel` + notificações de level/state (dedupe 1%) |
-| `AoVivoSolicitado(ttl)` / `AoVivoExpirou` | botão debug (fase 2: push do dashboard) + `DispatchQueue.main.asyncAfter` p/ expiração |
-| `JornadaIniciada` / `JornadaEncerrada` | botões da UI |
+| `MovimentoDetectado(movendo)` | `CMMotionActivityManager` — automotive/cycling/walking/running = moving; prolonged stationary (2 readings) = stopped |
+| `ChegouNaParada` / `SaiuDaParada` | `CLCircularRegion` 100 m radius on (Cravinhos mock) — `didEnterRegion`/`didExitRegion`, zero polling |
+| `NivelBateria(nivel)` | `UIDevice.batteryLevel` + level/state notifications (dedupe 1%) |
+| `AoVivoSolicitado(ttl)` / `AoVivoExpirou` | debug button (phase 2: dashboard push) + `DispatchQueue.main.asyncAfter` for expiration |
+| `JornadaIniciada` / `JornadaEncerrada` | UI buttons |
 
-Comandos → execução nativa:
+Commands → native execution:
 
-- `LigarGps(config)` → `startUpdatingLocation()` com `desiredAccuracy`
-  HundredMeters (≈BALANCED) / Best (só AO_VIVO). **Amostragem por tempo**:
-  o `CLLocationManager` NÃO tem intervalo (ao contrário do Fused Android) —
-  recebemos updates e `didUpdateLocations` descarta fixes antes do intervalo
-  do estado (20 s/5 s/60 s).
-- `DesligarGps` → `stopUpdatingLocation()` (geofences seguem).
-- `EnviarBatch(motivo)` → upload peek+ack da fila (`TrackingStore`, cap
-  1000); janela periódica de 3 min. Nunca request por ponto.
+- `LigarGps(config)` → `startUpdatingLocation()` with `desiredAccuracy`
+  HundredMeters (≈BALANCED) / Best (AO_VIVO only). **Time-based sampling**:
+  `CLLocationManager` does NOT have an interval (unlike Fused Android) —
+  we receive updates and `didUpdateLocations` discards fixes before the state
+  interval (20s/5s/60s).
+- `DesligarGps` → `stopUpdatingLocation()` (geofences remain active).
+- `EnviarBatch(motivo)` → queue peek+ack upload (`TrackingStore`, cap
+  1000); periodic 3 min window. Never request per point.
 
-## Passos no Mac mini (primeira vez)
+## Steps on Mac mini (first time)
 
-Pré-requisitos: Xcode 15+ (iOS 16 SDK), [XcodeGen](https://github.com/yonaskolb/XcodeGen)
+Prerequisites: Xcode 15+ (iOS 16 SDK), [XcodeGen](https://github.com/yonaskolb/XcodeGen)
 (`brew install xcodegen`), CocoaPods (`brew install cocoapods`), JDK 17+
-(Genle/Gradle rodam o build do framework Kotlin).
+(Genle/Gradle run the Kotlin framework build).
 
 ```bash
-# 1. gera shared/shared.podspec + framework dummy (Gradle/Kotlin-Native)
+# 1. generate shared/shared.podspec + dummy framework (Gradle/Kotlin-Native)
 cd apps/mobile
 ./gradlew :shared:podspec
 
-# 2. gera o .xcodeproj a partir do project.yml
+# 2. generate .xcodeproj from project.yml
 cd ios
 xcodegen
 
-# 3. integra o pod `shared` e cria o .xcworkspace
+# 3. integrate `shared` pod and create .xcworkspace
 pod install
 
-# 4. abrir o WORKSPACE (não o .xcodeproj — os pods estão no workspace)
+# 4. open the WORKSPACE (not .xcodeproj — pods are inside the workspace)
 open entregalocalMotoboy.xcworkspace
 ```
 
-> A ordem importa: `pod install` precisa do `.xcodeproj` que o `xcodegen`
-> gera (o Podfile referencia o target `entregalocalMotoboy`). Depois de
-> qualquer edição no `project.yml`, repetir `xcodegen && pod install` —
-> ambos os artefatos são gerados e estão no `.gitignore`.
+> Order matters: `pod install` requires the `.xcodeproj` generated by `xcodegen`
+> (the Podfile references the `entregalocalMotoboy` target). After any edit in
+> `project.yml`, repeat `xcodegen && pod install` — both artifacts are generated
+> and included in `.gitignore`.
 
-Ao buildar no Xcode, o pod `shared` invoca o Gradle sozinho (fase de script
-do podspec) para compilar o framework Kotlin — o primeiro build demora.
+When building in Xcode, the `shared` pod invokes Gradle automatically (podspec
+script phase) to compile the Kotlin framework — the first build takes longer.
 
-## Assinatura
+## Signing
 
-- `project.yml` usa `CODE_SIGN_STYLE: Automatic`. No Xcode: target
-  `entregalocalMotoboy` → Signing & Capabilities → selecionar o **Team**
-  (o bundle id `br.com.entregalocal.motoboy` é fixo no project.yml).
-- Simulador não pede assinatura; device físico sim.
+- `project.yml` uses `CODE_SIGN_STYLE: Automatic`. In Xcode: target
+- `entregalocalMotoboy` → Signing & Capabilities → select the **Team**
+  (bundle id `br.com.entregalocal.motoboy` is fixed in project.yml).
+- Simulator does not require signing; physical device does.
 
-## API local (dev)
+## Local API (dev)
 
-O `ApiClient` do shared aponta para `http://localhost:3000` por padrão no iOS
-(`Constantes.baseUrlDev` em `IosTrackingService.swift`):
+`ApiClient` in shared points to `http://localhost:3000` by default on iOS
+(`Constantes.baseUrlDev` in `IosTrackingService.swift`):
 
-- **Simulador**: `localhost` é a própria máquina do Mac — rodar a API
-  (`docker:up` do repositório da API) direto nela. ATS está aberto só para
-  rede local (`NSAllowsLocalNetworking` no Info.plist).
-- **Device físico**: trocar pelo IP da rede (ex. `http://192.168.x.x:3000`).
-- Produção: HTTPS (remover a exceção ATS de rede local).
+- **Simulator**: `localhost` refers to the Mac itself — run the API
+  (`docker:up` in the API repository) directly on it. ATS is allowed only for
+  local network (`NSAllowsLocalNetworking` in Info.plist).
+- **Physical device**: replace with network IP (e.g., `http://192.168.x.x:3000`).
+- Production: HTTPS (remove local network ATS exception).
 
-## O que testar primeiro (simulador)
+## What to test first (simulator)
 
-1. **Jornada inicia** — botão "Iniciar jornada" → prompt de localização
-   (While Using + upgrade Always) → log mostra `JornadaIniciada →
-   DesligarGps` (PARADO não tem config; geofences armados).
-2. **Banner muda com movimento** — no simulador sem CoreMotion, usar os
-   botões "Sai (debug)"/"Cheguei (debug)" → `EM MOVIMENTO` (azul) ↔ `PARADO`
-   (cinza). Em device físico: sair de moto/carro reativo sozinho.
-3. **Geofence no simulador** — com a jornada ativa:
-   `Features > Location > Freeway` (ou City Run) — o percurso do simulador
-   cruza as coordenadas mock de Cravinhos? As paradas mock ficam em
-   Cravinhos/SP; o Freeway é Cupertino — o geofence real dispara em device
-   físico. No simulador, validar o fluxo com "Cheguei (debug)" (mesmo evento)
-   e/ou simular localização custom (`Features > Location > Custom Location…`
-   com `-21.3403, -47.2825` → armar e mover p/ fora/fora).
-4. **Ao vivo 90s** — "Ao vivo 90s" → verde `AO VIVO`, conta "até hh:mm:ss",
-   expira sozinho → volta ao estado anterior.
-5. **Fila e upload** — pontos acumulam ("N pontos na fila"); com a API local
-   de pé, upload na janela de 3 min ou evento de chegada (`chegada_geofence`).
-   Sem API: log "FALHOU — N ponto(s) seguem na fila" (fila preservada).
-6. **Bateria** — simulador não reporta (`--`); em device, <20% → `RESERVA`
-   laranja.
+1. **Shift starts** — "Start shift" button → location prompt
+   (While Using + upgrade Always) → log shows `JornadaIniciada →
+   DesligarGps` (STOPPED has no config; geofences armed).
+2. **Banner changes with movement** — in simulator without CoreMotion, use
+   "Go (debug)"/"Arrived (debug)" buttons → `MOVING` (blue) ↔ `STOPPED`
+   (gray). On physical device: ride a motorcycle/car to react automatically.
+3. **Geofence in simulator** — with active shift:
+   `Features > Location > Freeway` (or City Run) — does the simulator route
+   cross Cravinhos mock coordinates? Mock stops are in Cravinhos/SP; Freeway
+   is Cupertino — real geofence triggers on physical device. In simulator,
+   validate flow with "Arrived (debug)" (same event) and/or simulate custom
+   location (`Features > Location > Custom Location…` with `-21.3403, -47.2825`
+   → arm and move in/out).
+4. **Live 90s** — "Live 90s" → green `LIVE`, counts down "until hh:mm:ss",
+   expires automatically → returns to previous state.
+5. **Queue and upload** — points accumulate ("N points in queue"); with local
+   API running, upload within 3 min window or arrival event (`chegada_geofence`).
+6. **Battery** — simulator does not report (`--`); on device, <20% → orange
+   `RESERVE`.
 
-## Checklist de interop Kotlin→Swift (conferir no Mac)
+## Kotlin→Swift Interop Checklist (verify on Mac)
 
-Este código foi escrito em host Linux SEM Xcode. As chamadas ao framework
-`shared` estão centralizadas em `IosTrackingService.swift` (seções marcadas
-`MAPA shared→Swift` e `aplicarEvento`/`ligarGps`) + `TrackingStore.swift`.
-Se o autocomplete do Xcode mostrar grafia diferente, o ajuste é pontual:
+This code was written in a Linux host WITHOUT Xcode. Calls to the `shared`
+framework are centralized in `IosTrackingService.swift` (sections marked
+`MAPA shared→Swift` and `aplicarEvento`/`ligarGps`) + `TrackingStore.swift`.
+If Xcode autocomplete shows different spelling, adjust accordingly:
 
-| Kotlin (`shared`) | Assumido em Swift | Se não compilar, procurar |
+| Kotlin (`shared`) | Assumed in Swift | If compile fails, check |
 |---|---|---|
-| `TrackingPolicy()` (arg default) | `TrackingPolicy()` | init com `bateriaReserva:` |
+| `TrackingPolicy()` (default arg) | `TrackingPolicy()` | init with `bateriaReserva:` |
 | `policy.onEvent(event, agoraMs)` | `policy.onEvent(event:agoraMs:)` | `onEventEvent(…)` / labels |
-| enum `TrackingState.PARADO` etc. | `TrackingState.PARADO` (classe + `==`) | `.parado`/minúsculo — ajustar `mapearEstado` |
-| enum `GpsAccuracy.HIGH` | `GpsAccuracy.HIGH` (classe + `==`) | idem, em `nomePrecisao`/`ligarGps` |
-| `object`/`data object` eventos | `TrackingEventJornadaIniciada.shared` etc. | `TrackingEventJornadaIniciada()` |
-| `data class` eventos | `TrackingEventMovimentoDetectado(movendo:)`, `AoVivoSolicitado(ttlMs:)`, `NivelBateria(nivel:)` | labels do init |
-| sealed `TrackingCommand` | casts em `TrackingCommandLigarGps`/`DesligarGps`/`EnviarBatch(.motivo)` | nomes das subclasses |
-| `TRACKING_CONFIGS` (mapa) | **não usado**: strings espelho p/ exibição + `estado == AO_VIVO` p/ upload imediato | opcionalmente `TrackingPolicyKt.TRACKING_CONFIGS` |
-| `val` (só leitura) | `var` get-only (`policy.estado`, `.emReserva`, `.aoVivoAteMs`) | idem |
-| `PontoTelemetria(...)` | init com TODOS os args (defaults não cruzam) | labels `velocidadeKmh:` etc. |
-| `suspend uploadTelemetry(...)` | `api.uploadTelemetry(entregadorId:rotaId:pontos:completionHandler:)` | assinatura do completion |
-| `ApiClient(baseUrl = …)` | `ApiClient(baseUrl:)` (overload de default arg) | se não existir: factory no shared |
+| enum `TrackingState.PARADO` etc. | `TrackingState.PARADO` (class + `==`) | lowercase `.parado` — adjust `mapearEstado` |
+| enum `GpsAccuracy.HIGH` | `GpsAccuracy.HIGH` (class + `==`) | idem, in `nomePrecisao`/`ligarGps` |
+| `object`/`data object` events | `TrackingEventJornadaIniciada.shared` etc. | `TrackingEventJornadaIniciada()` |
+| `data class` events | `TrackingEventMovimentoDetectado(movendo:)`, `AoVivoSolicitado(ttlMs:)`, `NivelBateria(nivel:)` | init labels |
+| sealed `TrackingCommand` | casts in `TrackingCommandLigarGps`/`DesligarGps`/`EnviarBatch(.motivo)` | subclass names |
+| `TRACKING_CONFIGS` (map) | **not used**: mirror strings for display + `estado == AO_VIVO` for immediate upload | optionally `TrackingPolicyKt.TRACKING_CONFIGS` |
+| `val` (read-only) | `var` get-only (`policy.estado`, `.emReserva`, `.aoVivoAteMs`) | idem |
+| `PontoTelemetria(...)` | init with ALL args (defaults do not cross) | labels `velocidadeKmh:` etc. |
+| `suspend uploadTelemetry(...)` | `api.uploadTelemetry(entregadorId:rotaId:pontos:completionHandler:)` | completion signature |
+| `ApiClient(baseUrl = …)` | `ApiClient(baseUrl:)` (default arg overload) | if missing: factory in shared |
 
-## Limitações conhecidas (espelham o Android esqueleto)
+## Known limitations (mirror Android skeleton)
 
-- **Fila em memória** (`TrackingStore`, cap 1000): processo morto = fila
-  perdida. Fase 2: SQLDelight (interface `ApiClient.PointStore`).
-- **Paradas mock** de Cravinhos (mesmas 5 do Android) para UI e geofence;
-  lista real via `ApiClient.rotaHoje` quando houver login/rota.
-- **Entregador mock** `entregador-mock-1` no upload.
-- **Jornada não sobrevive a kill do processo** (filosofia do Android
-  START_NOT_STICKY): relance por geofence pós-kill encontra jornada morta e
-  ignora eventos. Persistir/retomar é fase 2.
-- Motion activity não existe no simulador (`isActivityAvailable == false`) —
-  usar botões debug.
-- `background modes: fetch` declarado, sem uso real ainda.
-- Ao vivo ainda é local (botão debug); fase 2 via push do dashboard.
+- **In-memory queue** (`TrackingStore`, cap 1000): process killed = queue
+  lost. Phase 2: SQLDelight (`ApiClient.PointStore` interface).
+- **Mock stops** of Cravinhos (same 5 as Android) for UI and geofence;
+  real list via `ApiClient.todayRoute` when login/route is ready.
+- **Mock courier** `entregador-mock-1` in upload.
+- **Shift does not survive process kill** (Android `START_NOT_STICKY`
+  philosophy): restart by post-kill geofence finds shift dead and ignores
+  events. Persisting/resuming is phase 2.
+- Motion activity does not exist in simulator (`isActivityAvailable == false`) —
+  use debug buttons.
+- `background modes: fetch` declared, no real usage yet.
+- Live mode is still local (debug button); phase 2 via dashboard push.
 
-## Estrutura
+## Structure
 
 ```
 ios/
-├── project.yml                    # XcodeGen → entregalocalMotoboy.xcodeproj (gerado, não versionado)
-├── Podfile                        # pod 'shared' :path => '../shared' (framework estático)
+├── project.yml                    # XcodeGen → entregalocalMotoboy.xcodeproj (generated, not versioned)
+├── Podfile                        # pod 'shared' :path => '../shared' (static framework)
 └── entregalocalMotoboy/
-    ├── entregalocalApp.swift      # @main App (dark fixo)
-    ├── JornadaView.swift          # tela Jornada de hoje (badge/fila/paradas/log)
-    ├── IosTrackingService.swift   # ⭐ adapters nativos: CLLocation/CMMotion/bateria/geofence
-    ├── TrackingStore.swift        # fila peek+ack em memória (cap 1000)
-    ├── Mock.swift                 # 5 paradas mock de Cravinhos (UI + geofence)
-    └── Info.plist                 # permissões, background modes, portrait, ATS local
+    ├── entregalocalApp.swift      # @main App (fixed dark)
+    ├── JornadaView.swift          # Today's shift screen (badge/queue/stops/log)
+    ├── IosTrackingService.swift   # ⭐ native adapters: CLLocation/CMMotion/battery/geofence
+    ├── TrackingStore.swift        # in-memory peek+ack queue (cap 1000)
+    ├── Mock.swift                 # 5 Cravinhos mock stops (UI + geofence)
+    └── Info.plist                 # permissions, background modes, portrait, local ATS
 ```
 
-## Referências
+## References
 
-- `docs/concepcao.md` §5 — rastreio econômico (requisito de nível 0) e LGPD
-- `docs/decisao-mobile-kmp.md` — decisão KMP e divisão de camadas
-- `../android/` — app de referência (mesma policy, adapters nativos)
+- `docs/concepcao.md` §5 — battery-efficient tracking (level 0 requirement) and LGPD
+- `docs/decisao-mobile-kmp.md` — KMP decision and layer division
+- `../android/` — reference app (same policy, native adapters)
+

@@ -14,7 +14,7 @@ import type { RotaParada } from './rota-parada.entity';
 
 export type RotaStatus = 'planejada' | 'em_andamento' | 'concluida';
 
-/** A "mochila do dia" de um entregador: paradas em sequência otimizada. */
+/** A delivery person's "daily backpack": stops in optimized sequence. */
 @Entity('rotas')
 @Index(['empresaId', 'data'])
 export class Rota {
@@ -35,7 +35,7 @@ export class Rota {
   @JoinColumn({ name: 'entregadorId' })
   entregador?: Entregador;
 
-  /** dia da rota (data local, sem hora) */
+  /** route day (local date, no time) */
   @Column({ type: 'date' })
   data!: string;
 
@@ -43,9 +43,9 @@ export class Rota {
   status!: RotaStatus;
 
   /**
-   * Tempo da última parada de volta à matriz (regra: motoboy sempre
-   * retorna). Gravado no planejamento para o dashboard não precisar
-   * recomputar a matriz OSRM na listagem.
+   * Time of the last stop back to the store (rule: delivery person always
+   * returns). Recorded during planning so the dashboard doesn't need to
+   * recompute the OSRM matrix on listing.
    */
   @Column({ type: 'smallint', nullable: true })
   retornoMin?: number | null;

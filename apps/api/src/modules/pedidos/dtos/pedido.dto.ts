@@ -91,7 +91,7 @@ export class AtualizarStatusPedidoDto {
   @IsOptional()
   lon?: number;
 
-  /** motivo quando status = falhou */
+  /** reason when status = failed */
   @IsString()
   @IsOptional()
   @MaxLength(200)

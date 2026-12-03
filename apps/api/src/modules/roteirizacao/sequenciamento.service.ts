@@ -3,9 +3,9 @@ import { ConfigService } from '@nestjs/config';
 import { matrizEuclidiana, type Ponto } from './sequenciamento';
 
 /**
- * Aquisição da matriz de tempos (concepção §4.2): OSRM `/table` quando no ar;
- * senão cai em euclidiana a ~40 km/h — cidade pequena, serve p/ demo.
- * O sequenciamento em si é função pura (`sequenciamento.ts`).
+ * Acquisition of time matrix (design §4.2): OSRM `/table` when up;
+ * otherwise falls back to euclidean at ~40 km/h — small town, works for demo.
+ * Sequencing itself is a pure function (`sequenciamento.ts`).
  */
 @Injectable()
 export class SequenciamentoService {
@@ -13,7 +13,7 @@ export class SequenciamentoService {
 
   constructor(private readonly config: ConfigService) {}
 
-  /** OSRM /table/v1/driving; fallback euclidiano se o serviço está fora. */
+  /** OSRM /table/v1/driving; euclidean fallback if service is down. */
   async matrizDeTempos(pontos: Ponto[]): Promise<number[][]> {
     const osrmUrl = this.config.get<string>('OSRM_URL');
     if (osrmUrl) {
@@ -36,7 +36,7 @@ export class SequenciamentoService {
           }
         }
       } catch (e) {
-        this.logger.warn(`OSRM indisponível (${String(e)}) — fallback euclidiano`);
+        this.logger.warn(`OSRM unavailable (${String(e)}) — euclidean fallback`);
       }
     }
     return matrizEuclidiana(pontos);

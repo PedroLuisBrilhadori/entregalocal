@@ -1,48 +1,46 @@
 # AGENTS.md — entregalocal
 
-Plataforma de entregas locais (piloto Cravinhos/SP): API + dashboard web +
-app do motoboy + roteamento OSRM. Repo próprio dentro do workspace
-`projetos/` — commits de código acontecem AQUI, nunca na raiz do workspace.
+Local delivery platform (Cravinhos/SP pilot): API + web dashboard + rider
+app + OSRM routing. Own repository inside the `projetos/` workspace — code
+commits happen HERE, never in the workspace root.
 
-## Regras de ouro
+## Golden Rules
 
-1. **Bateria do motoboy é requisito de nível 0.** Qualquer mudança no app
-   mobile que afete localização/radio/wake lock passa por
-   `docs/concepcao.md` § rastreio econômico. Metas: <3–4%/h em rota ativa,
-   <1%/h em espera. Se dúvida, medir (a telemetria já carrega nível de
-   bateria).
-2. **Multi-empresa (tenant) desde o dia 1**: toda entidade de negócio tem
-   `empresaId`; toda query de leitura filtra por ele. Nada de "depois eu
-   isolo".
-3. **Não inventar payload no front** (mesma regra do workspace): DTOs da
-   API em `apps/api/src/modules/<mod>/dtos/` são a fonte; web/mobile
-   consomem via `apps/*/src/api/`.
-4. LGPD: localização é dado sensível. Consentimento explícito do entregador
-   (`Entregador.consentimentoLocalizacao`); retenção de trajeto bruto
-   curta (ver concepção). Nunca logar coordenadas em texto plano.
+1. **Rider battery life is a Level 0 requirement.** Any mobile app change
+   affecting location/radio/wake lock must follow `docs/concepcao.md` §
+   economic tracking. Goals: <3–4%/h on active route, <1%/h idle. When in
+   doubt, measure (telemetry already carries battery level).
+2. **Multi-tenant from day 1**: every business entity has `empresaId`; every
+   read query filters by it. No "I'll isolate it later".
+3. **Do not invent payloads on the front end** (same rule as workspace): API
+   DTOs in `apps/api/src/modules/<mod>/dtos/` are the source; web/mobile
+   consumers use `apps/*/src/api/`.
+4. Privacy/LGPD: location is sensitive data. Explicit rider consent
+   (`Entregador.consentimentoLocalizacao`); short retention for raw tracks
+   (see conception). Never log coordinates in plain text.
 
-## Mapa
+## Map
 
-| Path | Papel |
+| Path | Role |
 |---|---|
-| `apps/api/src/database/entities/` | entidades TypeORM — fonte de verdade do domínio |
-| `apps/api/src/modules/<mod>/dtos/` | DTOs de entrada/saída (contrato com front) |
-| `apps/api/src/modules/roteirizacao/` | cliente OSRM + sequenciamento de paradas |
-| `apps/mobile/shared/` | KMP: tracking policy pura + domain + API client Ktor (ver `docs/decisao-mobile-kmp.md`) |
-| `apps/mobile/shared/.../TrackingPolicy.kt` | máquina de estados do rastreio econômico (NÃO editar sem reler a concepção §5) |
+| `apps/api/src/database/entities/` | TypeORM entities — domain source of truth |
+| `apps/api/src/modules/<mod>/dtos/` | Input/output DTOs (front-end contract) |
+| `apps/api/src/modules/roteirizacao/` | OSRM client + stop sequencing |
+| `apps/mobile/shared/` | KMP: pure tracking policy + domain + Ktor API client (see `docs/decisao-mobile-kmp.md`) |
+| `apps/mobile/shared/.../TrackingPolicy.kt` | Economic tracking state machine (DO NOT edit without re-reading conception §5) |
 | `infra/docker-compose.yml` | Postgres/PostGIS (:5436) + OSRM (:5001, profile `routing`) |
-| `infra/osrm/` | build do grafo de Cravinhos a partir do OSM |
-| `rotas/` | módulo ônibus (PoC): pipeline tracks GPS → traçado/paradas p/ o site transit.example.com + protocolo de coleta; logger próprio no app iOS (aba "Trajeto") |
-| `docs/concepcao.md` | documento mestre do produto (domínio, bateria, roadmap) |
-| `docs/hardware-rastreador.md` | pesquisa de hardware do rastreador embarcado (ônibus/entrega; fontes Gemini via scraper-tool, decisões abertas) |
-| `docs/artefatos/` | mapa da cidade, polígono do município, áudio/transcript da ideia |
+| `infra/osrm/` | Cravinhos graph build from OSM |
+| `rotas/` | Bus module (PoC): GPS tracks pipeline → shape/stops for a transit site + collection protocol; custom logger in iOS app ("Route" tab) |
+| `docs/concepcao.md` | Master product document (domain, battery, roadmap) |
+| `docs/hardware-rastreador.md` | Embedded tracker hardware research (bus/delivery sources, open decisions) |
+| `docs/artefatos/` | City map, municipal polygon |
 
-## Comandos
+## Commands
 
 ```bash
-# API (dentro de apps/api)
+# API (inside apps/api)
 pnpm dev               # nest start --watch :3000
-pnpm migration:generate    # diff entities → migration (requer DB no ar)
+pnpm migration:generate    # diff entities → migration (requires running DB)
 pnpm migration:run
 pnpm unit              # jest
 
@@ -51,31 +49,30 @@ pnpm dev               # vite :5173
 pnpm build
 
 # Mobile (apps/mobile)
-npx expo start         # sem install local ainda? ver README do app
+npx expo start         # no local install yet? see app README
 
 # Infra
 docker compose -f infra/docker-compose.yml up -d
-bash infra/osrm/build-osrm-data.sh   # gera grafo OSRM de Cravinhos
+bash infra/osrm/build-osrm-data.sh   # generates Cravinhos OSRM graph
 ```
 
-## Convenções
+## Conventions
 
-- Node + pnpm; monorepo com `pnpm-workspace.yaml` (apps/api, apps/web,
-  apps/mobile). Infra compartilhada na raiz do repo.
-- API: NestJS 11, TypeORM (postgres), validação com class-validator.
-  Migrations sempre (nunca `synchronize`).
-- Web: React + Vite + Tailwind + MapLibre. Estado de servidor:
+- Node + pnpm; monorepo with `pnpm-workspace.yaml` (apps/api, apps/web,
+  apps/mobile). Shared infra at repo root.
+- API: NestJS 11, TypeORM (postgres), validation with class-validator.
+  Migrations always (never `synchronize`).
+- Web: React + Vite + Tailwind + MapLibre. Server state:
   @tanstack/react-query.
-- Mobile: KMP nativo-duplo (decisão 2026-11-21) — shared Kotlin puro
-  (policy testável em commonTest) + Compose no Android; iOS fase 2 com
-  SwiftUI consumindo o framework do shared. Sem ponte JS.
-- Commits: convenção conventional (`feat:`, `fix:`, `docs:`, `chore:`),
-  em pt-BR no corpo quando ajudar.
+- Mobile: dual-native KMP (decision 2026-11-21) — pure Kotlin shared
+  (testable policy in commonTest) + Compose on Android; iOS phase 2 with
+  SwiftUI consuming the shared framework. No JS bridge.
+- Commits: conventional (`feat:`, `fix:`, `docs:`, `chore:`), with English
+  or Portuguese in body when helpful.
 
-## Fonte do mapa/dados geográficos
+## Map/Geographic Data Source
 
-OpenStreetMap (ODbL). A malha de Cravinhos e o polígono do município estão
-em `docs/artefatos/` com procedimento de regeneração em
-`docs/mapa-cravinhos.md`. Nota: Overpass e mirrors ficam bloqueados na
-rede do dev-workstation — usar a API 0.6 direta (`api.openstreetmap.org/api/0.6/map`),
-que funciona.
+OpenStreetMap (ODbL). Cravinhos network and municipal polygon are in
+`docs/artefatos/` with regeneration procedure in `docs/mapa-cravinhos.md`.
+Note: Overpass and mirrors are blocked in some restricted environments — use direct
+API 0.6 (`api.openstreetmap.org/api/0.6/map`), which works.

@@ -3,9 +3,9 @@ package br.com.entregalocal.shared
 import kotlinx.serialization.Serializable
 
 /**
- * Espelho EXATO dos DTOs da API NestJS (apps/api/src/modules/<mod>/dtos) —
- * contrato único das frentes (regra cross-app do workspace). Mudou lá,
- * muda aqui.
+ * EXACT mirror of the NestJS API DTOs (apps/api/src/modules/<mod>/dtos) —
+ * single contract across frontends (workspace cross-app rule). If it changes
+ * there, it changes here.
  */
 
 @Serializable
@@ -58,19 +58,19 @@ data class Entregador(
     val consentimentoLocalizacao: Boolean,
 )
 
-// ---- telemetria (batch — nunca request por ponto) ----
+// ---- telemetry (batch — never one request per point) ----
 
 @Serializable
 data class PontoTelemetria(
     val lat: Double,
     val lon: Double,
     val velocidadeKmh: Double? = null,
-    /** 0..1 — alimenta o relatório de bateria por jornada */
+    /** 0..1 — feeds the per-shift battery report */
     val nivelBateria: Double? = null,
     val precisaoM: Double? = null,
-    /** estado da TrackingPolicy no momento da captura */
+    /** TrackingPolicy state at capture time */
     val estado: String? = null,
-    /** epoch ms do aparelho */
+    /** device epoch ms */
     val capturadoEm: Long,
 )
 

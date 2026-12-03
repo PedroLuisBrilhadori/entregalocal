@@ -14,7 +14,7 @@ import {
   type ResultadoCandidato,
 } from './cenarios';
 
-/** telemetria mais velha que isso = motoboy "sem posição" (fica na matriz) */
+/** telemetry older than this = delivery person "without position" (stays at store) */
 const POSICAO_MAX_IDADE_MS = 15 * 60 * 1000;
 
 @Injectable()
@@ -38,22 +38,22 @@ export class DespachoService {
   ) {}
 
   /**
-   * Decide o que fazer com um pedido pronto: desviar alguém em rota à
-   * matriz (cenário B), esperar o retorno natural (A) ou enviar um
-   * disponível. Avalia TODOS os entregadores ativos da empresa.
+   * Decides what to do with a ready order: divert someone on route to
+   * the store (scenario B), wait for natural return (A) or send an
+   * available one. Evaluates ALL active delivery personnel of the company.
    */
   async avaliarRecarga(empresaId: string, novoPedidoId: string) {
     const empresa = await this.empresas.findOneBy({ id: empresaId });
-    if (!empresa) throw new NotFoundException(`empresa ${empresaId} não encontrada`);
+    if (!empresa) throw new NotFoundException(`company ${empresaId} not found`);
 
     const novo = await this.pedidos.findOneBy({
       id: novoPedidoId,
       empresaId,
     });
-    if (!novo) throw new NotFoundException(`pedido ${novoPedidoId} não encontrado`);
+    if (!novo) throw new NotFoundException(`order ${novoPedidoId} not found`);
     if (novo.lat == null || novo.lon == null) {
       throw new BadRequestException(
-        'novo pedido sem coordenadas — georreferencie antes de despachar',
+        'new order without coordinates — geocode before dispatching',
       );
     }
 
@@ -61,7 +61,7 @@ export class DespachoService {
       where: { empresaId, status: In(['em_rota', 'disponivel']) },
     });
     if (candidatos.length === 0) {
-      throw new BadRequestException('nenhum entregador ativo para despachar');
+      throw new BadRequestException('no active delivery personnel to dispatch');
     }
 
     const hoje = new Date().toISOString().slice(0, 10);
@@ -74,7 +74,7 @@ export class DespachoService {
     for (const e of candidatos) {
       const restantes = await this.destinosRestantes(e.id, hoje);
       const posicao = await this.posicaoAtual(e, empresa);
-      // pontos: [matriz, posição, ...restantes, novo]
+      // points: [store, position, ...remaining, new]
       const pontos = [
         { lat: empresa.lat!, lon: empresa.lon! },
         posicao,
@@ -85,7 +85,7 @@ export class DespachoService {
       try {
         matriz = await this.sequenciamento.matrizDeTempos(pontos);
       } catch (err) {
-        this.logger.warn(`matriz falhou p/ ${e.nome}: ${String(err)}`);
+        this.logger.warn(`matrix failed for ${e.nome}: ${String(err)}`);
         continue;
       }
       resultados.push(
@@ -110,7 +110,7 @@ export class DespachoService {
     };
   }
 
-  /** paradas de hoje ainda não entregues (pedidos com coords) */
+  /** today's stops not yet delivered (orders with coords) */
   private async destinosRestantes(entregadorId: string, hoje: string) {
     const rota = await this.rotas.findOne({
       where: { entregadorId, data: hoje },
@@ -122,9 +122,9 @@ export class DespachoService {
       .filter((p) => ['pendente', 'em_rota'].includes(p.status))
       .filter((p) => p.pedido?.lat != null && p.pedido?.lon != null)
       .map((p) => p.pedido!);
-  }
+    }
 
-  /** último ponto de telemetria; sem leitura recente, assume a matriz */
+  /** last telemetry point; without recent reading, assumes store */
   private async posicaoAtual(e: Entregador, empresa: Empresa) {
     const ultimo = await this.telemetria.findOne({
       where: { entregadorId: e.id },

@@ -7,20 +7,20 @@ import { PosseEmpresaGuard, type RequisicaoComToken } from './posse-empresa.guar
 export class AuthController {
   constructor(private readonly service: AuthService) {}
 
-  /** inicia o login SSO (Authentik/OIDC) — 302 para o provedor */
+  /** initiates SSO login (Authentik/OIDC) — 302 to provider */
   @Get('sso/login')
   async login(@Res() res: Response) {
     const web = process.env.WEB_URL ?? 'http://localhost:5173';
     if (!this.service.configurado) {
       return res.redirect(
         302,
-        `${web}/auth-callback?erro=${encodeURIComponent('SSO não configurado neste ambiente (AUTHENTIK_*)')}`,
+        `${web}/auth-callback?erro=${encodeURIComponent('SSO not configured in this environment (AUTHENTIK_*)')}`,
       );
     }
     return res.redirect(302, await this.service.urlLogin());
   }
 
-  /** retorno do Authentik: troca o code e manda o token pro dashboard */
+  /** Authentik callback: exchanges code and sends token to dashboard */
   @Get('sso/callback')
   async callback(
     @Query('code') code: string,
@@ -30,7 +30,7 @@ export class AuthController {
     return res.redirect(302, await this.service.callback(code, state));
   }
 
-  /** valida o token de sessão e devolve o usuário/empresa (carga do web) */
+  /** validates session token and returns user/company (web bootstrap) */
   @Get('me')
   @HttpCode(200)
   @UseGuards(PosseEmpresaGuard)

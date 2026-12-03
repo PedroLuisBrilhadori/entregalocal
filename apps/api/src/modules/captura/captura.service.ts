@@ -14,9 +14,9 @@ import type {
 } from './dtos/captura.dto';
 
 /**
- * Captura de lote por foto (persona motorista de marketplace — e qualquer
- * loja que prefira fotografar a comanda a digitar): foto → OCR → parser →
- * geocode → rascunhos editáveis → confirmar cria pedidos (+rota opcional).
+ * Batch capture by photo (marketplace driver persona — and any
+ * store that prefers photographing orders over typing): foto → OCR → parser →
+ * geocode → editable drafts → confirm creates orders (+optional route).
  */
 @Injectable()
 export class CapturaService {
@@ -33,7 +33,7 @@ export class CapturaService {
     private readonly roteirizacao: RoteirizacaoService,
   ) {}
 
-  /** foto (base64) → rascunhos de entrega com coordenadas quando acha */
+  /** photo (base64) → delivery drafts with coordinates when found */
   async daFoto(imagemBase64: string): Promise<{
     textoOcr: string;
     rascunhos: RascunhoComCoords[];
@@ -45,7 +45,7 @@ export class CapturaService {
       let lat: number | null = null;
       let lon: number | null = null;
       try {
-        // 3 tentativas: endereço completo → sem complemento (após '-') → só a via
+        // 3 attempts: full address → without complement (after '-') → street only
         const variantes = [
           e.endereco,
           e.endereco.split(' - ')[0],
@@ -60,7 +60,7 @@ export class CapturaService {
           }
         }
       } catch {
-        // sem geocode o rascunho segue — quem confirma edita/corrige
+        // without geocode the draft proceeds — whoever confirms edits/corrects
       }
       rascunhos.push({ ...e, lat, lon });
     }
@@ -68,9 +68,9 @@ export class CapturaService {
   }
 
   /**
-   * Confirmação dos rascunhos (editados na UI): cria os pedidos e, se
-   * pediu, já planeja a rota para o entregador (o próprio motorista, no
-   * modo motorista). Origem da rota = endereço da empresa (matriz).
+   * Confirmation of drafts (edited in UI): creates orders and, if
+   * requested, already plans the route for the delivery person (the driver themselves, in
+   * driver mode). Route origin = store address (headquarters).
    */
   async confirmar(
     empresaId: string,
@@ -85,7 +85,7 @@ export class CapturaService {
     );
     if (validos.length === 0) {
       throw new BadRequestException(
-        'nenhum rascunho válido — corrija endereços sem coordenada antes de confirmar',
+        'no valid drafts — correct addresses without coordinates before confirming',
       );
     }
 
@@ -94,8 +94,8 @@ export class CapturaService {
       const p = await this.pedidos.save(
         this.pedidos.create({
           empresaId,
-          clienteNome: r.nome?.slice(0, 120) || 'Cliente (captura)',
-          clienteTelefone: r.telefone?.slice(0, 20) || '(captura)',
+          clienteNome: r.nome?.slice(0, 120) || 'Customer (capture)',
+          clienteTelefone: r.telefone?.slice(0, 20) || '(capture)',
           enderecoTexto: r.endereco.slice(0, 200),
           lat: r.lat!,
           lon: r.lon!,
@@ -111,7 +111,7 @@ export class CapturaService {
       const empresa = await this.empresas.buscar(empresaId);
       const origem = empresa.lat != null && empresa.lon != null
         ? { lat: empresa.lat, lon: empresa.lon }
-        : { lat: -21.3403, lon: -47.7292 }; // centro de Cravinhos (fallback)
+        : { lat: -21.3403, lon: -47.7292 }; // Cravinhos center (fallback)
       rota = await this.roteirizacao.planejar({
         empresaId,
         entregadorId: dto.entregadorId,
@@ -127,15 +127,15 @@ export class CapturaService {
     };
   }
 
-  /** entregador próprio do motorista (modo motorista) — idempotente */
+  /** driver's own delivery person (driver mode) — idempotent */
   async entregadorProprio(empresaId: string, nome: string): Promise<Entregador> {
     const existente = await this.entregadores.findOneBy({ empresaId });
     if (existente) return existente;
     return this.entregadores.save(
       this.entregadores.create({
         empresaId,
-        nome: nome || 'Motorista',
-        telefone: '(captura)',
+        nome: nome || 'Driver',
+        telefone: '(capture)',
         veiculo: 'moto',
       }),
     );

@@ -1,9 +1,9 @@
-# XcodeGen — gera entregalocalMotoboy.xcodeproj a partir deste arquivo.
-# O projeto gerado NÃO é versionado (.gitignore): depois de qualquer edição
-# aqui, rodar `xcodegen` e em seguida `pod install` (o pod install integra o
-# pod `shared` e cria o .xcworkspace — abrir o WORKSPACE, não o .xcodeproj).
+# XcodeGen — generates entregalocalMotoboy.xcodeproj from this file.
+# The generated project is NOT versioned (.gitignore): after any edit
+# here, run `xcodegen` and then `pod install` (pod install integrates the
+# `shared` pod and creates the .xcworkspace — open the WORKSPACE, not .xcodeproj).
 #
-# Ciclo completo no Mac mini: ver README.md desta pasta.
+# Complete cycle on Mac mini: see README.md in this folder.
 
 name: entregalocalMotoboy
 
@@ -11,15 +11,15 @@ options:
   bundleIdPrefix: br.com.entregalocal
   createIntermediateGroups: true
   deploymentTarget:
-    iOS: "16.0" # mesmo target do shared.podspec (build.gradle.kts → cocoapods)
+    iOS: "16.0" # same target as shared.podspec (build.gradle.kts → cocoapods)
 
 settings:
   base:
-    SWIFT_VERSION: "5.0" # modo de linguagem Swift 5 (compila igual no Xcode 15 e 16)
+    SWIFT_VERSION: "5.0" # Swift 5 language mode (compiles identically in Xcode 15 and 16)
     ENABLE_PREVIEWS: YES
     CODE_SIGN_STYLE: Automatic
-    # Assinatura: deixar vazio e selecionar o Team no Xcode (Signing & Capabilities)
-    # ou preencher DEVELOPMENT_TEAM aqui com o ID do time da Apple.
+    # Signing: leave empty and select Team in Xcode (Signing & Capabilities)
+    # or fill DEVELOPMENT_TEAM here with the Apple team ID.
 
 targets:
   entregalocalMotoboy:
@@ -31,15 +31,15 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: br.com.entregalocal.motoboy
         PRODUCT_NAME: entregalocalMotoboy
-        # Info.plist é um arquivo de verdade (permissões/comentários legíveis);
-        # XcodeGen o exclui automaticamente das sources do build.
+        # Info.plist is a real file (readable permissions/comments);
+        # XcodeGen excludes it automatically from build sources.
         INFOPLIST_FILE: entregalocalMotoboy/Info.plist
         GENERATE_INFOPLIST_FILE: NO
         ENABLE_PREVIEWS: YES
-        TARGETED_DEVICE_FAMILY: "1" # iPhone (motoboy)
+        TARGETED_DEVICE_FAMILY: "1" # iPhone (courier)
         SUPPORTS_MACCATALYST: NO
-        # Portrait only — app de entrega na mão, na moto (espelha o Android).
-        # A orientação em si está no Info.plist (UISupportedInterfaceOrientations).
+        # Portrait only — delivery app held in hand, on the motorcycle (mirrors Android).
+        # Orientation itself is in Info.plist (UISupportedInterfaceOrientations).
 
 schemes:
   entregalocalMotoboy:
@@ -50,3 +50,4 @@ schemes:
       config: Debug
     archive:
       config: Release
+

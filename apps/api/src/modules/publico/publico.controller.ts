@@ -2,18 +2,18 @@ import { Controller, Get, Param, ParseUUIDPipe } from '@nestjs/common';
 import { PublicoService } from './publico.service';
 
 /**
- * Acompanhamento público do cliente final — "onde está meu pedido" sem
- * login e sem app (concepção §2), aberto por um link que o comércio envia
- * por WhatsApp.
+ * End-customer public tracking — "where is my order" without
+ * login and without app (design §2), opened via a link the merchant sends
+ * via WhatsApp.
  *
- * DECISÃO DE SEGURANÇA (registrar aqui): este endpoint NÃO tem autenticação.
- * O UUID v4 do pedido (122 bits aleatórios) É o segredo — o link funciona
- * como "capability URL" (mesmo modelo de link de compartilhamento do Drive):
- * quem tem o link vê o acompanhamento, e em troca a resposta expõe o mínimo
- * por LGPD (primeiro nome, status, timestamps, ETA e — condicionalmente — a
- * posição do motoboy; nunca telefone/endereço/valor/nome do entregador).
- * Id malformado → 400 (ParseUUIDPipe); id válido inexistente → 404.
- * Sem rate-limit por enquanto (fase 2, junto com o modo ao vivo).
+ * SECURITY DECISION (recorded here): this endpoint has NO authentication.
+ * The order's UUID v4 (122 random bits) IS the secret — the link works
+ * as a "capability URL" (same model as Drive sharing link):
+ * whoever has the link sees the tracking, and in exchange the response exposes the minimum
+ * per LGPD (first name, status, timestamps, ETA and — conditionally — the
+ * driver's position; never phone/address/amount/driver name).
+ * Malformed ID → 400 (ParseUUIDPipe); valid non-existent ID → 404.
+ * No rate-limiting for now (phase 2, along with live mode).
  */
 @Controller('publico')
 export class PublicoController {
