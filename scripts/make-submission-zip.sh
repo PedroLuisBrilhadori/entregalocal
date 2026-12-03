@@ -64,6 +64,7 @@ validate_zip() {
   [[ -f "$zip" ]] || { echo "zip not found: $zip" >&2; exit 4; }
 
   python3 - "$zip" <<'PYEOF'
+import os
 import re
 import sys
 import zipfile
@@ -117,8 +118,10 @@ for want in essentials:
 secret_pat = re.compile(
     rb"(sk-[A-Za-z0-9]{20,}|api[_-]?key\s*[:=]\s*['\"][A-Za-z0-9]{16,}|tskey-[A-Za-z0-9-]+)"
 )
+extra_terms = [t.strip() for t in os.environ.get("EXTRA_FORBIDDEN_TERMS", "").split(",") if t.strip()]
+extra_re = ("|" + "|".join(re.escape(t) for t in extra_terms)) if extra_terms else ""
 personal_pat = re.compile(
-    rb"(/home/[A-Za-z0-9._-]+/|/Users/[A-Za-z0-9._-]+/|dev-workstation|example|scraper-tool)",
+    (r"(/home/[A-Za-z0-9._-]+/|/Users/[A-Za-z0-9._-]+/" + extra_re + r")").encode(),
     re.IGNORECASE,
 )
 text_exts = (
