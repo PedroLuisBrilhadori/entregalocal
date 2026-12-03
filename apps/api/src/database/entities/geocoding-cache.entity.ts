@@ -6,11 +6,11 @@ import {
   UpdateDateColumn,
 } from 'typeorm';
 
-export type GeocodingResultado = {
+export type GeocodingResult = {
   label: string;
   lat: number;
   lon: number;
-  tipo: string;
+  type: string;
 };
 
 /**
@@ -18,15 +18,15 @@ export type GeocodingResultado = {
  * Small town address almost never changes: long TTL, cache hit almost always.
  */
 @Entity('geocoding_cache')
-@Index(['atualizadoEm'])
+@Index(['updatedAt'])
 export class GeocodingCache {
   /** normalized query (lowercase, unaccented, collapsed spaces) */
   @PrimaryColumn({ type: 'varchar', length: 200 })
   query!: string;
 
   @Column({ type: 'jsonb' })
-  resultados!: GeocodingResultado[];
+  results!: GeocodingResult[];
 
   @UpdateDateColumn()
-  atualizadoEm!: Date;
+  updatedAt!: Date;
 }

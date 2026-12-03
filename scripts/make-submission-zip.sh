@@ -91,7 +91,7 @@ bad_artifacts = [
     or "/dist/" in n
     or "/pgdata/" in n
     or "infra/osrm/data/" in n
-    or "rotas/tracks/" in n
+    or "routes/tracks/" in n
     or "__pycache__/" in n
 ]
 if bad_artifacts:

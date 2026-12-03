@@ -9,74 +9,74 @@ import kotlinx.serialization.Serializable
  */
 
 @Serializable
-data class Pedido(
+data class Order(
     val id: String,
-    val empresaId: String,
-    val clienteNome: String,
-    val clienteTelefone: String,
-    val enderecoTexto: String,
+    val companyId: String,
+    val customerName: String,
+    val customerPhone: String,
+    val addressText: String,
     val lat: Double? = null,
     val lon: Double? = null,
-    val valorCobrar: Double? = null,
-    val obs: String? = null,
-    val status: String, // criado|atribuido|coletado|a_caminho|entregue|falhou
-    val rotaId: String? = null,
-    val entregadorId: String? = null,
+    val amountToCollect: Double? = null,
+    val notes: String? = null,
+    val status: String, // created|assigned|picked_up|in_transit|delivered|failed
+    val routeId: String? = null,
+    val courierId: String? = null,
     val createdAt: String,
 )
 
 @Serializable
-data class RotaParada(
+data class RouteStop(
     val id: String,
-    val rotaId: String,
-    val pedidoId: String,
-    val ordem: Int,
+    val routeId: String,
+    val orderId: String,
+    val sequence: Int,
     val etaMin: Int? = null,
-    val status: String, // pendente|em_rota|chegou|entregue|falhou
-    val pedido: Pedido? = null,
+    val status: String, // pending|en_route|arrived|delivered|failed
+    val order: Order? = null,
 )
 
 @Serializable
-data class Rota(
+data class Route(
     val id: String,
-    val empresaId: String,
-    val entregadorId: String,
-    val data: String,
-    val status: String, // planejada|em_andamento|concluida
-    val paradas: List<RotaParada> = emptyList(),
+    val companyId: String,
+    val courierId: String,
+    val date: String,
+    val status: String, // planned|in_progress|completed
+    val stops: List<RouteStop> = emptyList(),
     val createdAt: String? = null,
 )
 
 @Serializable
-data class Entregador(
+data class Courier(
     val id: String,
-    val empresaId: String,
-    val nome: String,
-    val telefone: String,
-    val veiculo: String, // moto|bicicleta|carro
-    val status: String,  // offline|disponivel|em_rota
-    val consentimentoLocalizacao: Boolean,
+    val companyId: String,
+    val name: String,
+    val phone: String,
+    val vehicle: String, // motorcycle|bicycle|car
+    val status: String,  // offline|available|on_route
+    val locationConsent: Boolean,
 )
 
 // ---- telemetry (batch — never one request per point) ----
 
 @Serializable
-data class PontoTelemetria(
+data class TelemetryPoint(
     val lat: Double,
     val lon: Double,
-    val velocidadeKmh: Double? = null,
+    val speedKmh: Double? = null,
     /** 0..1 — feeds the per-shift battery report */
-    val nivelBateria: Double? = null,
-    val precisaoM: Double? = null,
+    val batteryLevel: Double? = null,
+    val accuracyM: Double? = null,
     /** TrackingPolicy state at capture time */
-    val estado: String? = null,
+    val state: String? = null,
     /** device epoch ms */
-    val capturadoEm: Long,
+    val capturedAt: Long,
 )
 
 @Serializable
-data class TelemetriaBatch(
-    val entregadorId: String,
-    val rotaId: String? = null,
-    val pontos: List<PontoTelemetria>,
+data class TelemetryBatch(
+    val courierId: String,
+    val routeId: String? = null,
+    val points: List<TelemetryPoint>,
 )

@@ -1,12 +1,12 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository, MoreThan } from 'typeorm';
+import { MoreThan, Repository } from 'typeorm';
 import {
   GeocodingCache,
-  type GeocodingResultado,
+  type GeocodingResult,
 } from '../../database/entities/geocoding-cache.entity';
 
-/** viewbox of the municipality of Cravinhos (docs/artefatos/poly.json) — prioritizes local */
+/** viewbox of the municipality of Cravinhos (docs/artifacts/poly.json) — prioritizes local */
 const VIEWBOX = '-47.9069,-21.4280,-47.6297,-21.1960';
 const TTL_MS = 30 * 24 * 60 * 60 * 1000; // 30 days
 
@@ -19,17 +19,17 @@ export class GeocodingService {
     private readonly cache: Repository<GeocodingCache>,
   ) {}
 
-  async buscar(q: string): Promise<GeocodingResultado[]> {
-    const chave = this.normalizar(q);
-    if (chave.length < 3) return [];
+  async search(q: string): Promise<GeocodingResult[]> {
+    const key = this.normalize(q);
+    if (key.length < 3) return [];
 
-    const emCache = await this.cache.findOneBy({
-      query: chave,
-      atualizadoEm: MoreThan(new Date(Date.now() - TTL_MS)),
+    const cached = await this.cache.findOneBy({
+      query: key,
+      updatedAt: MoreThan(new Date(Date.now() - TTL_MS)),
     });
-    if (emCache) return emCache.resultados;
+    if (cached) return cached.results;
 
-    let resultados: GeocodingResultado[] = [];
+    let results: GeocodingResult[] = [];
     try {
       const url =
         'https://nominatim.openstreetmap.org/search' +
@@ -45,17 +45,17 @@ export class GeocodingService {
         signal: AbortSignal.timeout(6000),
       });
       if (r.ok) {
-        const bruto = (await r.json()) as Array<{
+        const raw = (await r.json()) as Array<{
           display_name: string;
           lat: string;
           lon: string;
           type?: string;
         }>;
-        resultados = bruto.map((x) => ({
+        results = raw.map((x) => ({
           label: x.display_name,
           lat: Number(x.lat),
           lon: Number(x.lon),
-          tipo: x.type ?? '',
+          type: x.type ?? '',
         }));
       } else {
         this.logger.warn(`Nominatim HTTP ${r.status}`);
@@ -66,11 +66,11 @@ export class GeocodingService {
       return [];
     }
 
-    await this.cache.upsert({ query: chave, resultados }, ['query']);
-    return resultados;
+    await this.cache.upsert({ query: key, results }, ['query']);
+    return results;
   }
 
-  private normalizar(q: string): string {
+  private normalize(q: string): string {
     return q
       .normalize('NFD')
       .replace(/[\u0300-\u036f]/g, '')

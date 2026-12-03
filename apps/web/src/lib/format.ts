@@ -1,30 +1,30 @@
 const brl = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' });
-const dataHora = new Intl.DateTimeFormat('pt-BR', {
-  day: '2-digit',
+const dateTime = new Intl.DateTimeFormat('en-US', {
   month: '2-digit',
+  day: '2-digit',
   hour: '2-digit',
   minute: '2-digit',
 });
 
-export function formatBRL(valor: number | null | undefined): string {
-  return valor == null ? '—' : brl.format(valor);
+export function formatBRL(value: number | null | undefined): string {
+  return value == null ? '—' : brl.format(value);
 }
 
-export function formatDataHora(iso: string): string {
+export function formatDateTime(iso: string): string {
   const d = new Date(iso);
-  return Number.isNaN(d.getTime()) ? '—' : dataHora.format(d);
+  return Number.isNaN(d.getTime()) ? '—' : dateTime.format(d);
 }
 
-export function ehHoje(iso: string): boolean {
+export function isToday(iso: string): boolean {
   const d = new Date(iso);
   return !Number.isNaN(d.getTime()) && d.toDateString() === new Date().toDateString();
 }
 
-export function iniciais(nome: string): string {
-  return nome
+export function initials(name: string): string {
+  return name
     .split(/\s+/)
     .filter(Boolean)
     .slice(0, 2)
-    .map((parte) => parte[0]?.toUpperCase() ?? '')
+    .map((part) => part[0]?.toUpperCase() ?? '')
     .join('');
 }

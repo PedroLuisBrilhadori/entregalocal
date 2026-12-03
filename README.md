@@ -23,10 +23,10 @@ installing anything.
   (up to 15 stops); multi-rider batch planning; routes always close with
   a return leg to the base. A `/api/v1` **Routing-as-a-Service** surface
   (route, matrix, optimize, geocode) with API keys and rate limiting is
-  documented in `docs/api-rotas.md`.
+  documented in `docs/routes-api.md`.
 - **Customer link**: a public page (no login) shows the rider position
   only while the order is on its way, with the customer's consent.
-- **`rotas/`** is a proof-of-concept module applying the same tracking
+- **`routes/`** is a proof-of-concept module applying the same tracking
   stack to intercity bus lines (GPS tracks → line shape + stops for a
   transit site).
 
@@ -35,7 +35,7 @@ installing anything.
 Small merchants in interior cities (bakeries, pharmacies, restaurants)
 that have their own motoboy and today dispatch by WhatsApp and intuition;
 and marketplace delivery drivers who receive paper/photo batch lists and
-want their day organized. See `docs/concepcao.md` for the product thesis.
+want their day organized. See `docs/architecture-concept.md` for the product thesis.
 
 ## Stack
 
@@ -80,12 +80,12 @@ without the API, the dashboard falls back to fictional demo data.
 
 - **Business data** (companies, orders, riders, routes, telemetry) in the
   Postgres/PostGIS volume under `infra/pgdata/` (port 5436).
-- **Raw GPS tracks** (`rotas/tracks/raw/`) are personal location data
+- **Raw GPS tracks** (`routes/tracks/raw/`) are personal location data
   and stay local only — gitignored, never committed. Same policy
   for processed tracks.
 - **The city graph** (`infra/osrm/data/`) is generated from the versioned
-  OSM extract in `docs/artefatos/osm-cidade.xml`; regeneration steps in
-  `docs/mapa-cravinhos.md`.
+  OSM extract in `docs/artifacts/osm-city.xml`; regeneration steps in
+  `docs/cravinhos-map.md`.
 - **Map and POI data derived from OpenStreetMap** are ODbL-licensed;
   attribution required if you reuse them.
 - **Seed/demo data** (`apps/api/src/database/seed.ts`) is entirely
@@ -93,10 +93,10 @@ without the API, the dashboard falls back to fictional demo data.
 
 ## Docs
 
-- `docs/concepcao.md` — master product document: domain, battery
+- `docs/architecture-concept.md` — master product document: domain, battery
   constraints, privacy posture, decision log.
-- `docs/api-rotas.md` — Routing-as-a-Service API reference.
-- `docs/decisao-mobile-kmp.md` — why mobile is native-dual KMP.
+- `docs/routes-api.md` — Routing-as-a-Service API reference.
+- `docs/mobile-kmp-decision.md` — why mobile is native-dual KMP.
 - `docs/authentik-dev.md` — local SSO dev setup and gotchas.
 - `ROADMAP.md` — planned work.
 

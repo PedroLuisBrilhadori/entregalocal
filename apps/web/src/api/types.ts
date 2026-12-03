@@ -4,247 +4,260 @@
  * if the API changes, change here and in the DTOs together.
  */
 
-export type PedidoStatus =
-  | 'criado'
-  | 'atribuido'
-  | 'coletado'
-  | 'a_caminho'
-  | 'entregue'
-  | 'falhou';
+export type OrderStatus =
+  | 'created'
+  | 'assigned'
+  | 'picked_up'
+  | 'in_transit'
+  | 'delivered'
+  | 'failed';
 
-export type EntregadorVeiculo = 'moto' | 'bicicleta' | 'carro';
+export type CourierVehicle = 'motorcycle' | 'bicycle' | 'car';
 
-export type EntregadorStatus = 'offline' | 'disponivel' | 'em_rota';
+export type CourierStatus = 'offline' | 'available' | 'on_route';
 
-export interface Pedido {
+export type RouteStatus = 'planned' | 'in_progress' | 'completed';
+
+export type StopStatus =
+  | 'pending'
+  | 'en_route'
+  | 'arrived'
+  | 'delivered'
+  | 'failed';
+
+export type SequencingStrategy = 'heuristic' | 'optimal';
+
+export type CompanyMode = 'store' | 'driver';
+
+export type PlanType = 'trial' | 'daily' | 'weekly' | 'monthly';
+
+export interface Order {
   id: string;
-  empresaId: string;
-  clienteNome: string;
-  clienteTelefone: string;
-  enderecoTexto: string;
+  companyId: string;
+  customerName: string;
+  customerPhone: string;
+  addressText: string;
   lat: number | null;
   lon: number | null;
-  valorCobrar: number | null;
-  obs: string | null;
-  status: PedidoStatus;
-  rotaId: string | null;
-  entregadorId: string | null;
+  amountToCollect: number | null;
+  notes: string | null;
+  status: OrderStatus;
+  routeId: string | null;
+  courierId: string | null;
   createdAt: string;
 }
 
-export interface CriarPedidoDto {
-  clienteNome: string;
-  clienteTelefone: string;
-  enderecoTexto: string;
+export interface CreateOrderDto {
+  customerName: string;
+  customerPhone: string;
+  addressText: string;
   /** filled by autocomplete — order is georeferenced from birth */
   lat?: number;
   lon?: number;
-  valorCobrar?: number;
-  obs?: string;
+  amountToCollect?: number;
+  notes?: string;
 }
 
-/** GET /geocoding/buscar — Nominatim proxy (30d cache on API) */
-export interface GeocodingResultado {
+/** GET /geocoding/search — Nominatim proxy (30d cache on API) */
+export interface GeocodingResult {
   label: string;
   lat: number;
   lon: number;
-  tipo: string;
+  type: string;
 }
 
-export interface Entregador {
+export interface Courier {
   id: string;
-  nome: string;
-  telefone: string;
-  veiculo: EntregadorVeiculo;
-  status: EntregadorStatus;
-  consentimentoLocalizacao: boolean;
+  companyId: string;
+  name: string;
+  phone: string;
+  vehicle: CourierVehicle;
+  status: CourierStatus;
+  locationConsent: boolean;
 }
 
-/** POST /empresas/:empresaId/entregadores — body */
-export interface CriarEntregadorDto {
-  nome: string;
-  telefone: string;
-  veiculo: EntregadorVeiculo;
+/** POST /companies/:companyId/couriers — body */
+export interface CreateCourierDto {
+  name: string;
+  phone: string;
+  vehicle?: CourierVehicle;
 }
 
 // ---------------------------------------------------------------------------
-// Routes (GET /empresas/:empresaId/rotas, POST /rotas/planejar[-lote])
+// Routes (GET /companies/:companyId/routes, POST /routes/plan[-batch])
 // ---------------------------------------------------------------------------
 
-export type RotaStatus = 'planejada' | 'em_andamento' | 'concluida';
-
-/** Route stop — GET /empresas/:empresaId/rotas?data=YYYY-MM-DD */
-export interface RotaParadaApi {
-  ordem: number;
-  pedidoId: string;
-  clienteNome: string;
-  enderecoTexto: string;
-  lat: number;
-  lon: number;
-  status: PedidoStatus;
+/** Route stop — GET /companies/:companyId/routes?date=YYYY-MM-DD */
+export interface RouteStop {
+  sequence: number;
+  orderId: string;
+  customerName: string;
+  addressText: string;
+  lat: number | null;
+  lon: number | null;
+  status: StopStatus;
   /** estimated time to stop (min), counted from origin */
-  etaMin: number;
+  etaMin: number | null;
 }
 
-/** GET /empresas/:empresaId/rotas?data=YYYY-MM-DD */
-export interface RotaApi {
+/** GET /companies/:companyId/routes?date=YYYY-MM-DD */
+export interface Route {
   id: string;
   /** route day (YYYY-MM-DD) */
-  data: string;
-  status: RotaStatus;
-  entregadorId: string;
-  entregadorNome: string;
-  paradas: RotaParadaApi[];
-  duracaoEstimadaMin: number;
+  date: string;
+  status: RouteStatus;
+  courierId: string;
+  courierName: string;
+  stops: RouteStop[];
+  estimatedDurationMin: number;
+  returnMin: number | null;
 }
 
-/** POST /rotas/planejar — body */
-export interface PlanejarRotaDto {
-  empresaId: string;
-  entregadorId: string;
-  pedidoIds: string[];
-  origemLat: number;
-  origemLon: number;
+/** POST /routes/plan — body */
+export interface PlanRouteDto {
+  companyId: string;
+  courierId: string;
+  orderIds: string[];
+  originLat: number;
+  originLon: number;
+  strategy?: SequencingStrategy;
 }
 
-/** POST /rotas/planejar — result */
-export interface PlanejarRotaResultado {
-  rotaId: string;
-  /** ordered sequence of pedidoIds after optimization */
-  ordem: string[];
-  duracaoMin: number;
+/** POST /routes/plan — result */
+export interface PlanRouteResult {
+  routeId: string;
+  /** ordered sequence of orderIds after optimization */
+  sequence: string[];
+  durationMin: number;
+  strategy: SequencingStrategy;
 }
 
-/** POST /rotas/planejar-lote — body */
-export interface PlanejarLoteDto {
-  empresaId: string;
-  entregadorIds: string[];
-  pedidoIds: string[];
-  origemLat: number;
-  origemLon: number;
+/** POST /routes/plan-batch — body */
+export interface PlanBatchDto {
+  companyId: string;
+  courierIds: string[];
+  orderIds: string[];
+  originLat: number;
+  originLon: number;
+  strategy?: SequencingStrategy;
 }
 
-/** A route assigned to a driver within a planned batch. */
-export interface RotaLotePlanejada {
-  entregadorId: string;
-  rotaId: string;
-  /** ordered sequence of pedidoIds after optimization */
-  ordem: string[];
-  duracaoMin: number;
+/** A route assigned to a courier within a planned batch. */
+export interface BatchPlannedRoute {
+  courierId: string;
+  routeId: string;
+  /** ordered sequence of orderIds after optimization */
+  sequence: string[];
+  durationMin: number;
 }
 
-/** POST /rotas/planejar-lote — result */
-export interface PlanejarLoteResultado {
-  rotas: RotaLotePlanejada[];
-  /** pedidoIds that didn't enter any route (e.g. without coordinate) */
-  ignorados: string[];
+/** POST /routes/plan-batch — result */
+export interface PlanBatchResult {
+  routes: BatchPlannedRoute[];
+  /** count of orderIds that didn't enter any route (e.g. without coordinate) */
+  ignored: number;
+  strategy: SequencingStrategy;
 }
 
-/** DELETE /rotas/:id — result */
-export interface ExcluirRotaResultado {
+/** DELETE /routes/:id — result */
+export interface DeleteRouteResult {
   id: string;
-  excluida: boolean;
-  /** how many stop orders went back to 'criado' */
-  pedidosRevertidos: number;
+  deleted: boolean;
+  /** how many stop orders went back to 'created' */
+  revertedOrders: number;
 }
 
 // ---------------------------------------------------------------------------
-// Photo capture + mode/plan (apps/api/src/modules/captura) — same API
+// Photo capture + mode/plan (apps/api/src/modules/capture) — same API
 // for store and marketplace driver, distinct web layouts.
 // ---------------------------------------------------------------------------
 
-/** account mode: 'loja' = merchant with delivery riders; 'motorista' = delivers
- *  for marketplaces and uses tool for self (captures batch by photo). */
-export type ModoEmpresa = 'loja' | 'motorista';
-
-export type PlanoTipo = 'teste' | 'diario' | 'semanal' | 'mensal';
-
-/** GET /empresas/:empresaId/modo-plano */
-export interface ModoPlano {
-  modo: ModoEmpresa;
-  planoTipo: PlanoTipo;
-  planoValidoAte: string | null;
-  planoAtivo: boolean;
+/** GET /companies/:companyId/mode-plan */
+export interface ModePlan {
+  mode: CompanyMode;
+  planType: PlanType;
+  planValidUntil: string | null;
+  planActive: boolean;
 }
 
-/** GET /captura/status — server OCR health */
-export interface CapturaStatus {
+/** GET /capture/status — server OCR health */
+export interface CaptureStatus {
   ocr: boolean;
 }
 
-/** delivery extracted from photo (POST /captura/foto) — lat null = whoever
+/** delivery extracted from photo (POST /capture/photo) — lat null = whoever
  *  confirms needs to edit address and search coordinate on map. */
-export interface RascunhoCaptura {
-  nome: string | null;
-  endereco: string;
+export interface CaptureDraft {
+  name: string | null;
+  address: string;
   /** OCR text snippet where draft came from (proof for verification) */
-  bruto: string;
+  raw: string;
   lat: number | null;
   lon: number | null;
 }
 
-/** POST /captura/foto — result */
-export interface CapturaFotoResultado {
-  textoOcr: string;
-  rascunhos: RascunhoCaptura[];
+/** POST /capture/photo — result */
+export interface CapturePhotoResult {
+  ocrText: string;
+  drafts: CaptureDraft[];
 }
 
-/** POST /captura/confirmar — draft already edited in UI */
-export interface RascunhoConfirmarDto {
-  nome?: string | null;
-  endereco: string;
-  telefone?: string | null;
+/** POST /capture/confirm — draft already edited in UI */
+export interface ConfirmDraftDto {
+  name?: string | null;
+  address: string;
+  phone?: string | null;
   lat?: number | null;
   lon?: number | null;
-  valorCobrar?: number | null;
+  amountToCollect?: number | null;
 }
 
-/** POST /captura/confirmar — body */
-export interface CapturaConfirmarDto {
-  empresaId: string;
-  rascunhos: RascunhoConfirmarDto[];
+/** POST /capture/confirm — body */
+export interface CaptureConfirmDto {
+  companyId: string;
+  drafts: ConfirmDraftDto[];
   /** plan route on confirmation (1 click from batch to route) */
-  planejar?: boolean;
-  entregadorId?: string;
-  estrategia?: 'heuristica' | 'otima';
+  plan?: boolean;
+  courierId?: string;
+  strategy?: SequencingStrategy;
 }
 
-/** route created along with orders (planejar: true) */
-export interface RotaCaptura {
-  rotaId: string;
-  /** ordered sequence of pedidoIds after optimization */
-  ordem: string[];
-  duracaoMin: number;
+/** route created along with orders (plan: true) */
+export interface CaptureRoute {
+  routeId: string;
+  /** ordered sequence of orderIds after optimization */
+  sequence: string[];
+  durationMin: number;
 }
 
-/** POST /captura/confirmar — result */
-export interface CapturaConfirmarResultado {
-  pedidosCriados: string[];
-  rota?: RotaCaptura;
+/** POST /capture/confirm — result */
+export interface CaptureConfirmResult {
+  createdOrders: string[];
+  route?: CaptureRoute;
   /** drafts that didn't become orders (e.g. without coordinate) */
-  ignorados: number;
+  ignored: number;
 }
 
 // ---------------------------------------------------------------------------
-// Public tracking (GET /publico/pedidos/:pedidoId/acompanhar) — link sent by
+// Public tracking (GET /public/orders/:orderId/track) — link sent by
 // commerce via WhatsApp; without login, order UUID is the secret.
 // ---------------------------------------------------------------------------
 
-/** Rider position — only comes with status='a_caminho' + consent +
+/** Courier position — only comes with status='in_transit' + consent +
  *  last point <5 min (LGPD). Otherwise API returns null. */
-export interface PosicaoMotoboy {
+export interface CourierPosition {
   lat: number;
   lon: number;
-  em: string;
+  at: string;
 }
 
-export interface AcompanharPedido {
-  pedidoId: string;
-  clientePrimeiroNome: string;
-  status: PedidoStatus;
-  atualizadoEm: string;
-  rotaStatus: RotaStatus | null;
-  posicaoMotoboy: PosicaoMotoboy | null;
+export interface TrackOrder {
+  orderId: string;
+  customerFirstName: string;
+  status: OrderStatus;
+  updatedAt: string;
+  routeStatus: RouteStatus | null;
+  courierPosition: CourierPosition | null;
   /** from today's route stop; null if order is not on route */
   etaMin: number | null;
 }

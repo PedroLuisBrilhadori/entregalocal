@@ -2,14 +2,15 @@ import { Injectable, Logger, UnauthorizedException } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
-import { Empresa } from '../../database/entities/empresa.entity';
-import { Usuario } from '../../database/entities/usuario.entity';
+import { Company } from '../../database/entities/company.entity';
+import { User } from '../../database/entities/user.entity';
+import type { SessionDto } from './dtos/auth.dto';
 
 /**
  * SSO via Authentik (OIDC Authorization Code). The provider owns the
  * identity; the API merely exchanges the code, resolves the user (first login
  * creates store + admin automatically — friction-free pilot onboarding) and
- * issues its own SESSION JWT (30d) reused by PosseEmpresaGuard.
+ * issues its own SESSION JWT (30d) reused by CompanyOwnershipGuard.
  *
  * Config (.env): AUTHENTIK_ISSUER (provider base in Authentik, e.g.:
  * https://sso.example.com/application/o/entregalocal), AUTHENTIK_CLIENT_ID,
@@ -19,25 +20,25 @@ import { Usuario } from '../../database/entities/usuario.entity';
 export class AuthService {
   private readonly logger = new Logger(AuthService.name);
   /** in-memory discovery (TTL 1h) and pending CSRF states (TTL 10 min) */
-  private discovery?: { expira: number; doc?: DiscoveryDoc };
+  private discovery?: { expiresAt: number; doc?: DiscoveryDoc };
   private readonly states = new Map<string, number>();
 
   constructor(
-    @InjectRepository(Usuario)
-    private readonly usuarios: Repository<Usuario>,
-    @InjectRepository(Empresa)
-    private readonly empresas: Repository<Empresa>,
+    @InjectRepository(User)
+    private readonly users: Repository<User>,
+    @InjectRepository(Company)
+    private readonly companies: Repository<Company>,
     private readonly jwt: JwtService,
   ) {}
 
-  get configurado(): boolean {
+  get isConfigured(): boolean {
     return Boolean(
       process.env.AUTHENTIK_ISSUER && process.env.AUTHENTIK_CLIENT_ID,
     );
   }
 
   /** SSRF-guard: issuer can only be http(s) — admin config, but validates */
-  private get issuerValido(): boolean {
+  private get isValidIssuer(): boolean {
     return /^https?:\/\//.test(process.env.AUTHENTIK_ISSUER ?? '');
   }
 
@@ -50,11 +51,11 @@ export class AuthService {
   }
 
   /** Authorization URL (302 from controller) — creates anti-CSRF state */
-  async urlLogin(): Promise<string> {
+  async loginUrl(): Promise<string> {
     const doc = await this.discoveryDoc();
     const state = crypto.randomUUID();
     this.states.set(state, Date.now() + 10 * 60 * 1000);
-    this.limparStates();
+    this.cleanStates();
     const redirectUri = `${this.apiUrl}/auth/sso/callback`;
     const q = new URLSearchParams({
       client_id: process.env.AUTHENTIK_CLIENT_ID!,
@@ -72,7 +73,7 @@ export class AuthService {
    */
   async callback(code: string, state: string): Promise<string> {
     if (!this.states.delete(state)) {
-      return `${this.webUrl}/auth-callback?erro=${encodeURIComponent('login session expired — try again')}`;
+      return `${this.webUrl}/auth-callback?error=${encodeURIComponent('login session expired — try again')}`;
     }
     try {
       const doc = await this.discoveryDoc();
@@ -103,93 +104,100 @@ export class AuthService {
           name?: string;
           preferred_username?: string;
         }>;
-      })) as { sub: string; email: string; name?: string; preferred_username?: string };
+      })) as {
+        sub: string;
+        email: string;
+        name?: string;
+        preferred_username?: string;
+      };
 
-      const sessao = await this.resolverUsuario({
+      const session = await this.resolveUser({
         sub: info.sub,
         email: info.email?.toLowerCase() ?? `${info.sub}@sso.local`,
-        nome: info.name ?? info.preferred_username ?? 'SSO User',
-        apelidoLoja: info.preferred_username,
+        name: info.name ?? info.preferred_username ?? 'SSO User',
+        storeNickname: info.preferred_username,
       });
-      return `${this.webUrl}/auth-callback?token=${sessao.token}`;
+      return `${this.webUrl}/auth-callback?token=${session.token}`;
     } catch (e) {
       this.logger.warn(`SSO callback failed: ${String(e)}`);
-      return `${this.webUrl}/auth-callback?erro=${encodeURIComponent('could not complete login (SSO)')}`;
+      return `${this.webUrl}/auth-callback?error=${encodeURIComponent('could not complete login (SSO)')}`;
     }
   }
 
-  async me(usuarioId: string) {
-    const usuario = await this.usuarios.findOneBy({ id: usuarioId });
-    if (!usuario) return null;
-    const empresa = await this.empresas.findOneBy({ id: usuario.empresaId });
-    if (!empresa) return null;
-    return this.sessao(usuario, empresa);
+  async me(userId: string): Promise<SessionDto | null> {
+    const user = await this.users.findOneBy({ id: userId });
+    if (!user) return null;
+    const company = await this.companies.findOneBy({ id: user.companyId });
+    if (!company) return null;
+    return this.buildSession(user, company);
   }
 
   /**
    * First login creates the store (automatic pilot onboarding) originating
    * at the center of Cravinhos; subsequent logins reuse the user's company.
    */
-  private async resolverUsuario(info: {
+  private async resolveUser(info: {
     sub: string;
     email: string;
-    nome: string;
-    apelidoLoja?: string;
-  }) {
-    let usuario = await this.usuarios.findOneBy({ email: info.email });
-    if (!usuario) {
-      const slugBase = this.slugDe(info.apelidoLoja ?? info.email.split('@')[0]);
+    name: string;
+    storeNickname?: string;
+  }): Promise<SessionDto> {
+    let user = await this.users.findOneBy({ email: info.email });
+    if (!user) {
+      const slugBase = this.slugFrom(
+        info.storeNickname ?? info.email.split('@')[0],
+      );
       let slug = slugBase;
       for (let i = 2; i < 50; i++) {
-        if (!(await this.empresas.findOneBy({ slug }))) break;
+        if (!(await this.companies.findOneBy({ slug }))) break;
         slug = `${slugBase}-${i}`;
       }
-      const empresa = await this.empresas.save(
-        this.empresas.create({
-          nome: info.apelidoLoja ?? info.nome,
+      const company = await this.companies.save(
+        this.companies.create({
+          name: info.storeNickname ?? info.name,
           slug,
           lat: -21.3403,
           lon: -47.7292,
         }),
       );
-      usuario = await this.usuarios.save(
-        this.usuarios.create({
-          empresaId: empresa.id,
-          nome: info.nome,
+      user = await this.users.save(
+        this.users.create({
+          companyId: company.id,
+          name: info.name,
           email: info.email,
-          senhaHash: '(sso)', // authentication is handled by provider; field becomes obsolete
+          passwordHash: '(sso)', // authentication is handled by provider; field becomes obsolete
           providerSub: info.sub,
-          papel: 'admin',
+          role: 'admin',
         }),
       );
-    } else if (!usuario.providerSub) {
-      usuario.providerSub = info.sub;
-      await this.usuarios.save(usuario);
+    } else if (!user.providerSub) {
+      user.providerSub = info.sub;
+      await this.users.save(user);
     }
-    const empresa = await this.empresas.findOneBy({ id: usuario.empresaId });
-    if (!empresa) throw new UnauthorizedException('user company not found');
-    return this.sessao(usuario, empresa);
+    const company = await this.companies.findOneBy({ id: user.companyId });
+    if (!company) throw new UnauthorizedException('user company not found');
+    return this.buildSession(user, company);
   }
 
-  private sessao(usuario: Usuario, empresa: Empresa) {
+  private buildSession(user: User, company: Company): SessionDto {
     const token = this.jwt.sign({
-      sub: usuario.id,
-      empresaId: empresa.id,
-      papel: usuario.papel,
+      sub: user.id,
+      companyId: company.id,
+      role: user.role,
     });
     return {
       token,
-      usuario: { id: usuario.id, nome: usuario.nome, email: usuario.email },
-      empresa: { id: empresa.id, nome: empresa.nome, slug: empresa.slug },
+      user: { id: user.id, name: user.name, email: user.email },
+      company: { id: company.id, name: company.name, slug: company.slug },
     };
   }
 
   private async discoveryDoc(): Promise<DiscoveryDoc> {
-    if (!this.configurado || !this.issuerValido) {
+    if (!this.isConfigured || !this.isValidIssuer) {
       throw new UnauthorizedException('SSO not configured (AUTHENTIK_*)');
     }
-    const agora = Date.now();
-    if (this.discovery && this.discovery.expira > agora && this.discovery.doc) {
+    const now = Date.now();
+    if (this.discovery && this.discovery.expiresAt > now && this.discovery.doc) {
       return this.discovery.doc;
     }
     const issuer = process.env.AUTHENTIK_ISSUER!.replace(/\/$/, '');
@@ -199,20 +207,20 @@ export class AuthService {
       if (!r.ok) throw new Error(`discovery HTTP ${r.status}`);
       return r.json() as Promise<DiscoveryDoc>;
     })) as DiscoveryDoc;
-    this.discovery = { expira: agora + 60 * 60 * 1000, doc };
+    this.discovery = { expiresAt: now + 60 * 60 * 1000, doc };
     return doc;
   }
 
-  private limparStates(): void {
-    const agora = Date.now();
-    for (const [s, expira] of this.states) {
-      if (expira < agora) this.states.delete(s);
+  private cleanStates(): void {
+    const now = Date.now();
+    for (const [s, expiresAt] of this.states) {
+      if (expiresAt < now) this.states.delete(s);
     }
   }
 
-  private slugDe(nome: string): string {
+  private slugFrom(name: string): string {
     return (
-      nome
+      name
         .normalize('NFD')
         .replace(/[\u0300-\u036f]/g, '')
         .toLowerCase()

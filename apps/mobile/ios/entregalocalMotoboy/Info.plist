@@ -2,9 +2,9 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
-	<!--= básico (preenchido pelo build via variáveis) =-->
+	<!--= basic (populated by the build via variables) =-->
 	<key>CFBundleDevelopmentRegion</key>
-	<string>pt_BR</string>
+	<string>en</string>
 	<key>CFBundleDisplayName</key>
 	<string>entregalocal</string>
 	<key>CFBundleExecutable</key>
@@ -24,45 +24,44 @@
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
 
-	<!--= launch screen (vazio = system launch screen; sem isso o app roda letterboxed) =-->
+	<!--= launch screen (empty = system launch screen; without this the app runs letterboxed) =-->
 	<key>UILaunchScreen</key>
 	<dict/>
 
-	<!--= portrait only (app usado na mão, em rota) =-->
+	<!--= portrait only (app held in hand, on route) =-->
 	<key>UISupportedInterfaceOrientations</key>
 	<array>
 		<string>UIInterfaceOrientationPortrait</string>
 	</array>
 
-	<!--= rastreio econômico (docs/concepcao.md §5): background location + fetch =-->
-	<!--= `location` sustenta allowsBackgroundLocationUpdates (liga só na jornada;
-	     o GPS fica LIGADO apenas nos estados EM_MOVIMENTO/AO_VIVO/RESERVA — quem
-	     decide é a TrackingPolicy do shared, o iOS apenas obedece). `fetch` é
-	     declarado por paridade com o esqueleto (ainda sem uso real). =-->
+	<!--= battery-efficient tracking (docs/architecture-concept.md §5): background location + fetch =-->
+	<!--= `location` backs allowsBackgroundLocationUpdates (enabled only during shift;
+	     GPS stays ON only in MOVING/LIVE/RESERVE states — decided by TrackingPolicy
+	     in shared, iOS only obeys). `fetch` is declared for skeleton parity (not yet used). =-->
 	<key>UIBackgroundModes</key>
 	<array>
 		<string>location</string>
 		<string>fetch</string>
 	</array>
 
-	<!--= permissões: textos claros (LGPD — localização é dado sensível) =-->
-	<!--= Mesma semântica das duas chaves exigidas pelo iOS para Always:
-	     WhenInUse cobre o uso em tela; Always cobre o rastreio da jornada com o
-	     app em background (GPS por estado + geofences das paradas). =-->
+	<!--= permissions: clear prompts (LGPD — location is sensitive data) =-->
+	<!--= Same semantics for the two keys required by iOS for Always:
+	     WhenInUse covers foreground usage; Always covers background shift
+	     tracking (state-based GPS + stop geofences). =-->
 	<key>NSLocationWhenInUseUsageDescription</key>
-	<string>O app usa sua localização para registrar a rota das entregas e provar a entrega ao cliente.</string>
+	<string>The app uses your location to record the delivery route and confirm delivery to the customer.</string>
 	<key>NSLocationAlwaysAndWhenInUseUsageDescription</key>
-	<string>Durante a jornada, a localização continua sendo registrada em segundo plano (mesmo com o app minimizado) para registrar a rota das entregas e provar a entrega ao cliente. O rastreio existe só durante a jornada e você pode encerrá-lo a qualquer momento.</string>
+	<string>During your shift, location continues to be recorded in the background (even when the app is minimized) to track the delivery route and confirm delivery to the customer. Tracking only runs during your shift and you can end it at any time.</string>
 
-	<!--= CMMotionActivityManager: acelerômetro ~grátis decide se o GPS liga (§5 regra 1) =-->
+	<!--= CMMotionActivityManager: ~free accelerometer decides whether GPS turns on (§5 rule 1) =-->
 	<key>NSMotionUsageDescription</key>
-	<string>Usamos o movimento do aparelho para ligar o GPS apenas quando você está se deslocando — isso poupa bateria.</string>
+	<string>We use device motion to turn on GPS only while you are moving — this saves battery.</string>
 
-	<!--= rede em dev: API local HTTP =-->
-	<!--= Dev contra a API local (http://localhost:3000 no simulador, que compartilha
-	     a rede do Mac). NSAllowsLocalNetworking abre SÓ rede local (localhost/.local),
-	     não tráfego HTTP arbitrário — produção é HTTPS. Espelha o espírito do
-	     usesCleartextTraffic do Android, mais estreito. =-->
+	<!--= dev networking: local HTTP API =-->
+	<!--= Dev against local API (http://localhost:3000 in simulator, which shares
+	     the Mac network). NSAllowsLocalNetworking opens ONLY local network (localhost/.local),
+	     not arbitrary HTTP traffic — production uses HTTPS. Mirrors Android's
+	     usesCleartextTraffic, more narrowly scoped. =-->
 	<key>NSAppTransportSecurity</key>
 	<dict>
 		<key>NSAllowsLocalNetworking</key>

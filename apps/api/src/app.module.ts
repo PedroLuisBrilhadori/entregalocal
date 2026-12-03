@@ -1,18 +1,18 @@
 import { Module } from '@nestjs/common';
 import { ConfigModule, ConfigService } from '@nestjs/config';
 import { TypeOrmModule } from '@nestjs/typeorm';
-import { EmpresasModule } from './modules/empresas/empresas.module';
-import { PedidosModule } from './modules/pedidos/pedidos.module';
-import { EntregadoresModule } from './modules/entregadores/entregadores.module';
-import { TelemetriaModule } from './modules/telemetria/telemetria.module';
-import { RoteirizacaoModule } from './modules/roteirizacao/roteirizacao.module';
-import { GeocodingModule } from './modules/geocoding/geocoding.module';
-import { IntegracoesModule } from './modules/integracoes/integracoes.module';
-import { PublicoModule } from './modules/publico/publico.module';
-import { DespachoModule } from './modules/despacho/despacho.module';
-import { ApiRotasModule } from './modules/api-rotas/api-rotas.module';
 import { AuthModule } from './modules/auth/auth.module';
-import { CapturaModule } from './modules/captura/captura.module';
+import { CaptureModule } from './modules/capture/capture.module';
+import { CompaniesModule } from './modules/companies/companies.module';
+import { CouriersModule } from './modules/couriers/couriers.module';
+import { DispatchModule } from './modules/dispatch/dispatch.module';
+import { GeocodingModule } from './modules/geocoding/geocoding.module';
+import { IntegrationsModule } from './modules/integrations/integrations.module';
+import { OrdersModule } from './modules/orders/orders.module';
+import { PublicModule } from './modules/public/public.module';
+import { RoutesApiModule } from './modules/routes-api/routes-api.module';
+import { RoutingModule } from './modules/routing/routing.module';
+import { TelemetryModule } from './modules/telemetry/telemetry.module';
 
 @Module({
   imports: [
@@ -28,18 +28,18 @@ import { CapturaModule } from './modules/captura/captura.module';
         logging: config.get('NODE_ENV') === 'development',
       }),
     }),
-    EmpresasModule,
-    PedidosModule,
-    EntregadoresModule,
-    TelemetriaModule,
-    RoteirizacaoModule,
+    CompaniesModule,
+    OrdersModule,
+    CouriersModule,
+    TelemetryModule,
+    RoutingModule,
     GeocodingModule,
-    IntegracoesModule,
-    PublicoModule,
-    DespachoModule,
-    ApiRotasModule,
+    IntegrationsModule,
+    PublicModule,
+    DispatchModule,
+    RoutesApiModule,
     AuthModule,
-    CapturaModule,
+    CaptureModule,
   ],
 })
 export class AppModule {}

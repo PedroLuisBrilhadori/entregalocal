@@ -1,13 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
-    <!-- Permissões do rastreio econômico (docs/concepcao.md §5), agora exercidas
-         de verdade pelo TrackingForegroundService: FINE/COARSE sustentam
-         FusedLocation + Geofencing; ACTIVITY_RECOGNITION (runtime 29+) decide
-         quando o GPS liga (acelerômetro ~grátis); POST_NOTIFICATIONS (runtime
-         33+) publica a notificação persistente da jornada; FOREGROUND_SERVICE*
-         sustentam o service type location. WAKE_LOCK fica declarado, mas o app
-         NUNCA adquire — o FusedLocation gerencia os próprios wakes. -->
+    <!-- Battery-efficient tracking permissions (docs/architecture-concept.md §5),
+         actively used by TrackingForegroundService: FINE/COARSE back
+         FusedLocation + Geofencing; ACTIVITY_RECOGNITION (runtime 29+) decides
+         when GPS turns on (~free accelerometer); POST_NOTIFICATIONS (runtime
+         33+) publishes the persistent shift notification; FOREGROUND_SERVICE*
+         back the location service type. WAKE_LOCK is declared, though the app
+         NEVER acquires it — FusedLocation manages its own wakes. -->
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
@@ -23,12 +23,12 @@
         android:usesCleartextTraffic="true"
         android:theme="@style/Theme.Entregalocal">
 
-        <!-- usesCleartextTraffic: dev contra a API local HTTP (10.0.2.2:3000 no
-             emulador). Produção = HTTPS + network security config. -->
+        <!-- usesCleartextTraffic: dev against local HTTP API (10.0.2.2:3000 in
+             the emulator). Production = HTTPS + network security config. -->
 
-        <!-- Sem android:icon de propósito: ainda não há mipmaps (esqueleto) e o
-             AGP não exige o atributo — o launcher usa o ícone default do sistema.
-             Adicionar junto com os ícones reais. -->
+        <!-- Intentionally omitting android:icon: no mipmaps yet (skeleton) and
+             AGP does not require the attribute — launcher uses the default system
+             icon. Add alongside the real icons. -->
 
         <activity
             android:name=".MainActivity"
@@ -39,15 +39,15 @@
             </intent-filter>
         </activity>
 
-        <!-- Rastreio da jornada: foreground type location (transparência §5
-             regra 6 — existe só durante a jornada, morto no fim do expediente). -->
+        <!-- Shift tracking: foreground type location (transparency §5 rule 6 —
+             exists only during the shift, terminated at the end of the workday). -->
         <service
             android:name=".tracking.TrackingForegroundService"
             android:foregroundServiceType="location"
             android:exported="false" />
 
-        <!-- Triggers do SO → serviço. Ação declarada p/ documentar o contrato;
-             os PendingIntents usam componente explícito. -->
+        <!-- OS triggers → service. Action declared to document the contract;
+             PendingIntents target an explicit component. -->
         <receiver
             android:name=".tracking.GeofenceReceiver"
             android:exported="false">

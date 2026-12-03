@@ -1,19 +1,19 @@
 import { NavLink, Outlet, useNavigate } from 'react-router';
 import type { ComponentType } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { useSessao } from '../api/auth';
-import { EMPRESA_DEMO_NOME } from '../api/mock';
-import { useLayoutMotorista } from '../hooks/useModo';
+import { useSession } from '../api/auth';
+import { DEMO_COMPANY_NAME } from '../api/mock';
+import { useDriverLayout } from '../hooks/useMode';
 import {
+  IconCouriers,
   IconDashboard,
-  IconEntregadores,
   IconLogo,
-  IconPedidos,
-  IconRotas,
-  IconSol,
+  IconOrders,
+  IconRoutes,
+  IconSun,
 } from './icons';
 
-interface ItemNav {
+interface NavItem {
   to: string;
   label: string;
   icon: ComponentType<{ className?: string }>;
@@ -21,19 +21,19 @@ interface ItemNav {
 }
 
 /** Store nav (merchant): complete management dashboard. */
-const NAV_LOJA: ItemNav[] = [
+const NAV_STORE: NavItem[] = [
   { to: '/', label: 'Dashboard', icon: IconDashboard, end: true },
-  { to: '/pedidos', label: 'Orders', icon: IconPedidos },
-  { to: '/rotas', label: 'Routes', icon: IconRotas },
-  { to: '/entregadores', label: 'Drivers', icon: IconEntregadores },
+  { to: '/orders', label: 'Orders', icon: IconOrders },
+  { to: '/routes', label: 'Routes', icon: IconRoutes },
+  { to: '/couriers', label: 'Couriers', icon: IconCouriers },
 ];
 
-/** Driver nav (delivers for marketplaces): lean — doesn't manage drivers or
+/** Driver nav (delivers for marketplaces): lean — doesn't manage couriers or
  *  store dashboard, only own day and own route. */
-const NAV_MOTORISTA: ItemNav[] = [
-  { to: '/', label: 'My day', icon: IconSol, end: true },
-  { to: '/rotas', label: 'My route', icon: IconRotas },
-  { to: '/pedidos', label: 'Orders', icon: IconPedidos },
+const NAV_DRIVER: NavItem[] = [
+  { to: '/', label: 'My day', icon: IconSun, end: true },
+  { to: '/routes', label: 'My route', icon: IconRoutes },
+  { to: '/orders', label: 'Orders', icon: IconOrders },
 ];
 
 /**
@@ -44,15 +44,15 @@ const NAV_MOTORISTA: ItemNav[] = [
 export function Layout() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
-  const { empresa, logado, sair } = useSessao();
-  const motorista = useLayoutMotorista();
-  const nav = motorista ? NAV_MOTORISTA : NAV_LOJA;
+  const { company, loggedIn, logout } = useSession();
+  const isDriver = useDriverLayout();
+  const nav = isDriver ? NAV_DRIVER : NAV_STORE;
 
-  const nomeEmpresa = empresa?.nome ?? EMPRESA_DEMO_NOME;
-  const demo = !logado;
+  const companyName = company?.name ?? DEMO_COMPANY_NAME;
+  const demo = !loggedIn;
 
-  function aoSair() {
-    sair();
+  function onLogout() {
+    logout();
     queryClient.clear(); // session cache doesn't leak to demo mode
     navigate('/login');
   }
@@ -109,8 +109,8 @@ export function Layout() {
 
           <div className="flex min-w-0 items-center gap-3">
             <div className="flex min-w-0 items-center gap-2.5">
-              <span className="truncate text-sm font-semibold text-slate-900" title={nomeEmpresa}>
-                {nomeEmpresa}
+              <span className="truncate text-sm font-semibold text-slate-900" title={companyName}>
+                {companyName}
               </span>
               {demo && (
                 <span className="shrink-0 rounded-full bg-teal-50 px-2 py-0.5 text-[11px] font-semibold text-teal-700 ring-1 ring-inset ring-teal-500/30">
@@ -118,10 +118,10 @@ export function Layout() {
                 </span>
               )}
             </div>
-            {logado ? (
+            {loggedIn ? (
               <button
                 type="button"
-                onClick={aoSair}
+                onClick={onLogout}
                 className="shrink-0 rounded-lg px-3 py-1.5 text-sm font-medium text-slate-600 transition-colors hover:bg-slate-100 hover:text-slate-900"
               >
                 Log out

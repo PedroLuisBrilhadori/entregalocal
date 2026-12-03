@@ -26,28 +26,28 @@ class ApiClient(
 
     /** Local point queue: production uses SQLDelight; interface for swapping implementations. */
     interface PointStore {
-        suspend fun add(ponto: PontoTelemetria)
-        suspend fun take(max: Int): List<PontoTelemetria>
+        suspend fun add(point: TelemetryPoint)
+        suspend fun take(max: Int): List<TelemetryPoint>
         suspend fun clear(n: Int)
         suspend fun size(): Int
     }
 
-    suspend fun rotaHoje(entregadorId: String): Rota? {
-        val resp: HttpResponse = http.get("$base/entregadores/$entregadorId/rota-hoje")
-        if (resp.status.value == 200) return resp.body<Rota>()
+    suspend fun todayRoute(courierId: String): Route? {
+        val resp: HttpResponse = http.get("$base/couriers/$courierId/today-route")
+        if (resp.status.value == 200) return resp.body<Route>()
         return null // 204/empty = no route today
     }
 
-    suspend fun enviarConsentimento(entregadorId: String, consentir: Boolean): Entregador =
-        http.patch("$base/entregadores/$entregadorId/consentimento") {
-            setBody(mapOf("consentir" to consentir))
+    suspend fun sendConsent(courierId: String, consent: Boolean): Courier =
+        http.patch("$base/couriers/$courierId/consent") {
+            setBody(mapOf("consent" to consent))
         }.body()
 
-    /** Batch upload — the sole telemetry submission format (concepcao §5). */
-    suspend fun uploadTelemetria(entregadorId: String, rotaId: String?, pontos: List<PontoTelemetria>): Boolean {
-        if (pontos.isEmpty()) return true
-        val resp = http.post("$base/telemetria/batch") {
-            setBody(TelemetriaBatch(entregadorId, rotaId, pontos))
+    /** Batch upload — the sole telemetry submission format (docs/architecture-concept.md §5). */
+    suspend fun uploadTelemetry(courierId: String, routeId: String?, points: List<TelemetryPoint>): Boolean {
+        if (points.isEmpty()) return true
+        val resp = http.post("$base/telemetry/batch") {
+            setBody(TelemetryBatch(courierId, routeId, points))
         }
         return resp.status.value == 200
     }

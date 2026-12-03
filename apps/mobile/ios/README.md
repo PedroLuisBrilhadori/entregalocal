@@ -4,8 +4,8 @@ Swift/SwiftUI app that consumes the `../shared` (KMP) shared library via
 CocoaPods — mirror of the Android app (`../android`): same `TrackingPolicy`
 as the source of truth, native iOS adapters (CoreLocation, CoreMotion,
 UIDevice), and the same "Today's shift" screen (dark mode). Background decision:
-[`../../../docs/decisao-mobile-kmp.md`](../../../docs/decisao-mobile-kmp.md)
-· battery rules: [`../../../docs/concepcao.md`](../../../docs/concepcao.md) §5.
+[`../../../docs/mobile-kmp-decision.md`](../../../docs/mobile-kmp-decision.md)
+· battery rules: [`../../../docs/architecture-concept.md`](../../../docs/architecture-concept.md) §5.
 
 Division (identical to Android): **all rate/state decisions reside in
 `TrackingPolicy` (shared, pure, tested in commonTest); iOS only reports
@@ -13,28 +13,28 @@ events and executes commands.**
 
 | Policy event | iOS adapter (`IosTrackingService.swift`) |
 |---|---|
-| `MovimentoDetectado(movendo)` | `CMMotionActivityManager` — automotive/cycling/walking/running = moving; prolonged stationary (2 readings) = stopped |
-| `ChegouNaParada` / `SaiuDaParada` | `CLCircularRegion` 100 m radius on (Cravinhos mock) — `didEnterRegion`/`didExitRegion`, zero polling |
-| `NivelBateria(nivel)` | `UIDevice.batteryLevel` + level/state notifications (dedupe 1%) |
-| `AoVivoSolicitado(ttl)` / `AoVivoExpirou` | debug button (phase 2: dashboard push) + `DispatchQueue.main.asyncAfter` for expiration |
-| `JornadaIniciada` / `JornadaEncerrada` | UI buttons |
+| `MotionDetected(moving)` | `CMMotionActivityManager` — automotive/cycling/walking/running = moving; prolonged stationary (2 readings) = stopped |
+| `ArrivedAtStop` / `DepartedStop` | `CLCircularRegion` 100 m radius on (Cravinhos mock) — `didEnterRegion`/`didExitRegion`, zero polling |
+| `BatteryLevel(level)` | `UIDevice.batteryLevel` + level/state notifications (dedupe 1%) |
+| `LiveRequested(ttlMs)` / `LiveExpired` | debug button (phase 2: dashboard push) + `DispatchQueue.main.asyncAfter` for expiration |
+| `ShiftStarted` / `ShiftEnded` | UI buttons |
 
 Commands → native execution:
 
-- `LigarGps(config)` → `startUpdatingLocation()` with `desiredAccuracy`
-  HundredMeters (≈BALANCED) / Best (AO_VIVO only). **Time-based sampling**:
+- `EnableGps(config)` → `startUpdatingLocation()` with `desiredAccuracy`
+  HundredMeters (≈BALANCED) / Best (LIVE only). **Time-based sampling**:
   `CLLocationManager` does NOT have an interval (unlike Fused Android) —
   we receive updates and `didUpdateLocations` discards fixes before the state
   interval (20s/5s/60s).
-- `DesligarGps` → `stopUpdatingLocation()` (geofences remain active).
-- `EnviarBatch(motivo)` → queue peek+ack upload (`TrackingStore`, cap
+- `DisableGps` → `stopUpdatingLocation()` (geofences remain active).
+- `SendBatch(reason)` → queue peek+ack upload (`TrackingStore`, cap
   1000); periodic 3 min window. Never request per point.
 
 ## Steps on Mac mini (first time)
 
 Prerequisites: Xcode 15+ (iOS 16 SDK), [XcodeGen](https://github.com/yonaskolb/XcodeGen)
 (`brew install xcodegen`), CocoaPods (`brew install cocoapods`), JDK 17+
-(Genle/Gradle run the Kotlin framework build).
+(Gradle runs the Kotlin framework build).
 
 ```bash
 # 1. generate shared/shared.podspec + dummy framework (Gradle/Kotlin-Native)
@@ -70,7 +70,7 @@ script phase) to compile the Kotlin framework — the first build takes longer.
 ## Local API (dev)
 
 `ApiClient` in shared points to `http://localhost:3000` by default on iOS
-(`Constantes.baseUrlDev` in `IosTrackingService.swift`):
+(`Constants.baseUrlDev` in `IosTrackingService.swift`):
 
 - **Simulator**: `localhost` refers to the Mac itself — run the API
   (`docker:up` in the API repository) directly on it. ATS is allowed only for
@@ -81,10 +81,10 @@ script phase) to compile the Kotlin framework — the first build takes longer.
 ## What to test first (simulator)
 
 1. **Shift starts** — "Start shift" button → location prompt
-   (While Using + upgrade Always) → log shows `JornadaIniciada →
-   DesligarGps` (STOPPED has no config; geofences armed).
+   (While Using + upgrade Always) → log shows `ShiftStarted →
+   DisableGps` (STOPPED has no config; geofences armed).
 2. **Banner changes with movement** — in simulator without CoreMotion, use
-   "Go (debug)"/"Arrived (debug)" buttons → `MOVING` (blue) ↔ `STOPPED`
+   "Departed (debug)"/"Arrived (debug)" buttons → `MOVING` (blue) ↔ `STOPPED`
    (gray). On physical device: ride a motorcycle/car to react automatically.
 3. **Geofence in simulator** — with active shift:
    `Features > Location > Freeway` (or City Run) — does the simulator route
@@ -96,7 +96,7 @@ script phase) to compile the Kotlin framework — the first build takes longer.
 4. **Live 90s** — "Live 90s" → green `LIVE`, counts down "until hh:mm:ss",
    expires automatically → returns to previous state.
 5. **Queue and upload** — points accumulate ("N points in queue"); with local
-   API running, upload within 3 min window or arrival event (`chegada_geofence`).
+   API running, upload within 3 min window or arrival event (`geofence_arrival`).
 6. **Battery** — simulator does not report (`--`); on device, <20% → orange
    `RESERVE`.
 
@@ -104,22 +104,22 @@ script phase) to compile the Kotlin framework — the first build takes longer.
 
 This code was written in a Linux host WITHOUT Xcode. Calls to the `shared`
 framework are centralized in `IosTrackingService.swift` (sections marked
-`MAPA shared→Swift` and `aplicarEvento`/`ligarGps`) + `TrackingStore.swift`.
+`shared→Swift MAP` and `applyEvent`/`enableGps`) + `TrackingStore.swift`.
 If Xcode autocomplete shows different spelling, adjust accordingly:
 
 | Kotlin (`shared`) | Assumed in Swift | If compile fails, check |
 |---|---|---|
-| `TrackingPolicy()` (default arg) | `TrackingPolicy()` | init with `bateriaReserva:` |
-| `policy.onEvent(event, agoraMs)` | `policy.onEvent(event:agoraMs:)` | `onEventEvent(…)` / labels |
-| enum `TrackingState.PARADO` etc. | `TrackingState.PARADO` (class + `==`) | lowercase `.parado` — adjust `mapearEstado` |
-| enum `GpsAccuracy.HIGH` | `GpsAccuracy.HIGH` (class + `==`) | idem, in `nomePrecisao`/`ligarGps` |
-| `object`/`data object` events | `TrackingEventJornadaIniciada.shared` etc. | `TrackingEventJornadaIniciada()` |
-| `data class` events | `TrackingEventMovimentoDetectado(movendo:)`, `AoVivoSolicitado(ttlMs:)`, `NivelBateria(nivel:)` | init labels |
-| sealed `TrackingCommand` | casts in `TrackingCommandLigarGps`/`DesligarGps`/`EnviarBatch(.motivo)` | subclass names |
-| `TRACKING_CONFIGS` (map) | **not used**: mirror strings for display + `estado == AO_VIVO` for immediate upload | optionally `TrackingPolicyKt.TRACKING_CONFIGS` |
-| `val` (read-only) | `var` get-only (`policy.estado`, `.emReserva`, `.aoVivoAteMs`) | idem |
-| `PontoTelemetria(...)` | init with ALL args (defaults do not cross) | labels `velocidadeKmh:` etc. |
-| `suspend uploadTelemetry(...)` | `api.uploadTelemetry(entregadorId:rotaId:pontos:completionHandler:)` | completion signature |
+| `TrackingPolicy()` (default arg) | `TrackingPolicy()` | init with `batteryReserveThreshold:` |
+| `policy.onEvent(event, nowMs)` | `policy.onEvent(event:nowMs:)` | `onEventEvent(…)` / labels |
+| enum `TrackingState.STOPPED` etc. | `TrackingState.STOPPED` (class + `==`) | lowercase `.stopped` — adjust `mapState` |
+| enum `GpsAccuracy.HIGH` | `GpsAccuracy.HIGH` (class + `==`) | idem, in `accuracyName`/`enableGps` |
+| `object`/`data object` events | `TrackingEventShiftStarted.shared` etc. | `TrackingEventShiftStarted()` |
+| `data class` events | `TrackingEventMotionDetected(moving:)`, `LiveRequested(ttlMs:)`, `BatteryLevel(level:)` | init labels |
+| sealed `TrackingCommand` | casts in `TrackingCommandEnableGps`/`DisableGps`/`SendBatch(.reason)` | subclass names |
+| `TRACKING_CONFIGS` (map) | **not used**: mirror strings for display + `state == LIVE` for immediate upload | optionally `TrackingPolicyKt.TRACKING_CONFIGS` |
+| `val` (read-only) | `var` get-only (`policy.state`, `.inReserve`, `.liveUntilMs`) | idem |
+| `TelemetryPoint(...)` | init with ALL args (defaults do not cross) | labels `speedKmh:` etc. |
+| `suspend uploadTelemetry(...)` | `api.uploadTelemetry(courierId:routeId:points:completionHandler:)` | completion signature |
 | `ApiClient(baseUrl = …)` | `ApiClient(baseUrl:)` (default arg overload) | if missing: factory in shared |
 
 ## Known limitations (mirror Android skeleton)
@@ -128,7 +128,7 @@ If Xcode autocomplete shows different spelling, adjust accordingly:
   lost. Phase 2: SQLDelight (`ApiClient.PointStore` interface).
 - **Mock stops** of Cravinhos (same 5 as Android) for UI and geofence;
   real list via `ApiClient.todayRoute` when login/route is ready.
-- **Mock courier** `entregador-mock-1` in upload.
+- **Mock courier** `courier-mock-1` in upload.
 - **Shift does not survive process kill** (Android `START_NOT_STICKY`
   philosophy): restart by post-kill geofence finds shift dead and ignores
   events. Persisting/resuming is phase 2.
@@ -145,16 +145,17 @@ ios/
 ├── Podfile                        # pod 'shared' :path => '../shared' (static framework)
 └── entregalocalMotoboy/
     ├── entregalocalApp.swift      # @main App (fixed dark)
-    ├── JornadaView.swift          # Today's shift screen (badge/queue/stops/log)
+    ├── ShiftView.swift            # Today's shift screen (badge/queue/stops/log)
+    ├── RecordTrackView.swift      # Record route screen (PoC bus line GPX logger)
     ├── IosTrackingService.swift   # ⭐ native adapters: CLLocation/CMMotion/battery/geofence
     ├── TrackingStore.swift        # in-memory peek+ack queue (cap 1000)
+    ├── TrackRecorder.swift        # GPX track collector for regional bus lines
     ├── Mock.swift                 # 5 Cravinhos mock stops (UI + geofence)
     └── Info.plist                 # permissions, background modes, portrait, local ATS
 ```
 
 ## References
 
-- `docs/concepcao.md` §5 — battery-efficient tracking (level 0 requirement) and LGPD
-- `docs/decisao-mobile-kmp.md` — KMP decision and layer division
+- `docs/architecture-concept.md` §5 — battery-efficient tracking (level 0 requirement) and LGPD
+- `docs/mobile-kmp-decision.md` — KMP decision and layer division
 - `../android/` — reference app (same policy, native adapters)
-

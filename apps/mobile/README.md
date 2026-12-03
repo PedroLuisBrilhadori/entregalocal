@@ -3,7 +3,7 @@
 Courier mobile app — local deliveries in Cravinhos/SP. Kotlin Multiplatform with
 **dual native UI**: shared Kotlin library (domain + tracking policy + API client)
 and per-OS native UI (Compose on Android, SwiftUI on iOS).
-Complete design decision: [`../../docs/decisao-mobile-kmp.md`](../../docs/decisao-mobile-kmp.md).
+Complete design decision: [`../../docs/mobile-kmp-decision.md`](../../docs/mobile-kmp-decision.md).
 
 ## Structure
 
@@ -48,7 +48,7 @@ entire repo). Run the `android` configuration (module `:android`,
 
 The heart of the app is `TrackingPolicy` (`shared/`): platform events →
 GPS/upload commands, aiming to eliminate constant GPS + radio + wake
-locks (`docs/concepcao.md` §5).
+locks (`docs/architecture-concept.md` §5).
 
 **Measurable battery goals: `<3–4%/h` in active route, `<1%/h` idle**
 (telemetry collects `batteryLevel`; this metric becomes a shift report on the

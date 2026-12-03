@@ -1,16 +1,16 @@
 import { Global, Module } from '@nestjs/common';
 import { JwtModule } from '@nestjs/jwt';
 import { TypeOrmModule } from '@nestjs/typeorm';
-import { Empresa } from '../../database/entities/empresa.entity';
-import { Usuario } from '../../database/entities/usuario.entity';
+import { Company } from '../../database/entities/company.entity';
+import { User } from '../../database/entities/user.entity';
 import { AuthController } from './auth.controller';
 import { AuthService } from './auth.service';
-import { PosseEmpresaGuard } from './posse-empresa.guard';
+import { CompanyOwnershipGuard } from './company-ownership.guard';
 
-@Global() // PosseEmpresaGuard uses JwtModule on any route that applies it
+@Global() // CompanyOwnershipGuard uses JwtModule on any route that applies it
 @Module({
   imports: [
-    TypeOrmModule.forFeature([Usuario, Empresa]),
+    TypeOrmModule.forFeature([User, Company]),
     JwtModule.registerAsync({
       useFactory: () => ({
         secret: process.env.JWT_SECRET ?? 'entregalocal-dev-secret',
@@ -19,8 +19,8 @@ import { PosseEmpresaGuard } from './posse-empresa.guard';
     }),
   ],
   controllers: [AuthController],
-  providers: [AuthService, PosseEmpresaGuard],
+  providers: [AuthService, CompanyOwnershipGuard],
   // Exported JwtModule: guards applied in other modules inject JwtService
-  exports: [PosseEmpresaGuard, JwtModule],
+  exports: [CompanyOwnershipGuard, JwtModule],
 })
 export class AuthModule {}

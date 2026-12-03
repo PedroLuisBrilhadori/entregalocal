@@ -53,17 +53,17 @@ import kotlin.math.roundToInt
 
 // ---- palette (dark) — badge colors follow the §5 state spec ----
 
-private val CorParado = Color(0xFF9E9E9E) // gray
-private val CorEmMovimento = Color(0xFF4FC3F7) // blue
-private val CorAoVivo = Color(0xFF81C784) // green
-private val CorReserva = Color(0xFFFFB74D) // orange
-private val CorTextoSuave = Color(0xFF9AA4AD)
+private val ColorStopped = Color(0xFF9E9E9E) // gray
+private val ColorMoving = Color(0xFF4FC3F7) // blue
+private val ColorLive = Color(0xFF81C784) // green
+private val ColorReserve = Color(0xFFFFB74D) // orange
+private val ColorMutedText = Color(0xFF9AA4AD)
 
-private val EsquemaEscuro = darkColorScheme(
+private val DarkColorScheme = darkColorScheme(
     background = Color(0xFF101418),
     surface = Color(0xFF161B20),
     surfaceVariant = Color(0xFF1D242B),
-    primary = CorEmMovimento,
+    primary = ColorMoving,
     onPrimary = Color(0xFF06222E),
     onBackground = Color(0xFFE4E9ED),
     onSurface = Color(0xFFE4E9ED),
@@ -73,27 +73,27 @@ class MainActivity : ComponentActivity() {
 
     // Permission flow via ActivityResult (same semantics as
     // ActivityCompat.requestPermissions, without a manual request code).
-    private val pedidorPermissoes = registerForActivityResult(
+    private val permissionLauncher = registerForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions(),
-    ) { concessoes ->
-        if (concessoes.values.all { it }) {
+    ) { grants ->
+        if (grants.values.all { it }) {
             TrackingBus.log("permissions granted — starting shift service")
-            iniciarServicoJornada()
+            startShiftService()
         } else {
-            val negadas = concessoes.filterValues { !it }.keys.joinToString { it.substringAfterLast('.') }
-            TrackingBus.log("permissions DENIED ($negadas) — shift not started")
+            val denied = grants.filterValues { !it }.keys.joinToString { it.substringAfterLast('.') }
+            TrackingBus.log("permissions DENIED ($denied) — shift not started")
         }
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContent {
-            MaterialTheme(colorScheme = EsquemaEscuro) {
+            MaterialTheme(colorScheme = DarkColorScheme) {
                 Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
-                    TelaJornada(
-                        aoIniciar = ::pedirPermissoesEIniciar,
-                        aoEncerrar = ::encerrarJornada,
-                        aoEventoDebug = ::enviarEventoDebug,
+                    ShiftScreen(
+                        onStart = ::requestPermissionsAndStart,
+                        onEnd = ::endShift,
+                        onDebugEvent = ::sendDebugEvent,
                     )
                 }
             }
@@ -104,96 +104,96 @@ class MainActivity : ComponentActivity() {
 
     /** FINE+COARSE for Fused/Geofence; ACTIVITY_RECOGNITION (29+) enables GPS on
      *  motion; POST_NOTIFICATIONS (33+) for the foreground service notification. */
-    private fun permissoesNecessarias(): List<String> = buildList {
+    private fun requiredPermissions(): List<String> = buildList {
         add(Manifest.permission.ACCESS_FINE_LOCATION)
         add(Manifest.permission.ACCESS_COARSE_LOCATION)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) add(Manifest.permission.ACTIVITY_RECOGNITION)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) add(Manifest.permission.POST_NOTIFICATIONS)
     }
 
-    private fun pedirPermissoesEIniciar() {
-        val pendentes = permissoesNecessarias()
+    private fun requestPermissionsAndStart() {
+        val pending = requiredPermissions()
             .filter { ContextCompat.checkSelfPermission(this, it) != PackageManager.PERMISSION_GRANTED }
-        if (pendentes.isEmpty()) {
-            iniciarServicoJornada()
+        if (pending.isEmpty()) {
+            startShiftService()
         } else {
-            TrackingBus.log("requesting permissions: ${pendentes.joinToString { it.substringAfterLast('.') }}")
-            pedidorPermissoes.launch(pendentes.toTypedArray())
+            TrackingBus.log("requesting permissions: ${pending.joinToString { it.substringAfterLast('.') }}")
+            permissionLauncher.launch(pending.toTypedArray())
         }
     }
 
     // ---- service control (no simulation — real event source) ----
 
-    private fun iniciarServicoJornada() {
-        val intencao = Intent(this, TrackingForegroundService::class.java)
-            .setAction(TrackingForegroundService.ACAO_START_JORNADA)
-        ContextCompat.startForegroundService(this, intencao)
+    private fun startShiftService() {
+        val intent = Intent(this, TrackingForegroundService::class.java)
+            .setAction(TrackingForegroundService.ACTION_START_SHIFT)
+        ContextCompat.startForegroundService(this, intent)
     }
 
-    /** Stops via stopService: the service's onDestroy applies JornadaEncerrada
-     *  (final EnviarBatch) and disarms GPS/geofences/activity. */
-    private fun encerrarJornada() {
+    /** Stops via stopService: the service's onDestroy applies ShiftEnded
+     *  (final SendBatch) and disarms GPS/geofences/activity. */
+    private fun endShift() {
         stopService(Intent(this, TrackingForegroundService::class.java))
     }
 
     /** Test buttons: force events on the policy that normally arrive from
      *  geofence/activity/push. Only take effect while the shift is active. */
-    private fun enviarEventoDebug(acao: String) {
-        if (!TrackingBus.state.value.jornadaAtiva) {
+    private fun sendDebugEvent(action: String) {
+        if (!TrackingBus.state.value.shiftActive) {
             TrackingBus.log("debug event ignored — shift is not active")
             return
         }
-        startService(Intent(this, TrackingForegroundService::class.java).setAction(acao))
+        startService(Intent(this, TrackingForegroundService::class.java).setAction(action))
     }
 }
 
 // ---- mocks (display only; the REAL stop list comes with login/route) ----
 
-/** Route stop for display; status advances locally only ("pendente|chegou|entregue"). */
-private data class ParadaMock(
-    val ordem: Int,
-    val cliente: String,
-    val endereco: String,
+/** Route stop for display; status advances locally only ("pending|arrived|delivered"). */
+private data class MockStop(
+    val sequence: Int,
+    val customer: String,
+    val address: String,
     val etaMin: Int,
     val status: String,
 )
 
 /** Mock route with plausible Cravinhos/SP addresses — fake data, UI only. */
-private fun paradasMockCravinhos(): List<ParadaMock> = listOf(
-    ParadaMock(1, "Padaria Pão Quente", "Rua Barão do Rio Branco, 122 · Centro", 6, "pendente"),
-    ParadaMock(2, "Farmácia Vida", "Av. Francisca de Azevedo, 455 · Centro", 9, "pendente"),
-    ParadaMock(3, "Mercadinho do Zé", "Rua Álvares Cabral, 78 · Vila Ruiz", 14, "pendente"),
-    ParadaMock(4, "Dona Marta", "Rua Duque de Caxias, 310 · Jardim Irapé", 18, "pendente"),
-    ParadaMock(5, "Auto Peças Cravinhos", "Av. dos Trabalhadores, 1200 · Parque Industrial", 23, "pendente"),
+private fun mockCravinhosStops(): List<MockStop> = listOf(
+    MockStop(1, "Padaria Pão Quente", "Rua Barão do Rio Branco, 122 · Centro", 6, "pending"),
+    MockStop(2, "Farmácia Vida", "Av. Francisca de Azevedo, 455 · Centro", 9, "pending"),
+    MockStop(3, "Mercadinho do Zé", "Rua Álvares Cabral, 78 · Vila Ruiz", 14, "pending"),
+    MockStop(4, "Dona Marta", "Rua Duque de Caxias, 310 · Jardim Irapé", 18, "pending"),
+    MockStop(5, "Auto Peças Cravinhos", "Av. dos Trabalhadores, 1200 · Parque Industrial", 23, "pending"),
 )
 
 // ---- main screen ----
 
 @Composable
-private fun TelaJornada(
-    aoIniciar: () -> Unit,
-    aoEncerrar: () -> Unit,
-    aoEventoDebug: (String) -> Unit,
+private fun ShiftScreen(
+    onStart: () -> Unit,
+    onEnd: () -> Unit,
+    onDebugEvent: (String) -> Unit,
 ) {
     // REAL state coming from the service: TrackingPolicy runs inside
     // TrackingForegroundService and publishes to TrackingBus — the UI only observes.
     val ui by TrackingBus.state.collectAsState()
 
-    var paradas by remember { mutableStateOf(paradasMockCravinhos()) }
+    var stops by remember { mutableStateOf(mockCravinhosStops()) }
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        item { CabecalhoJornada(ui.estado, ui.emReserva, ui.pontosNaFila, ui.bateria, ui.aoVivoAteMs) }
+        item { ShiftHeader(ui.state, ui.inReserve, ui.pointsInQueue, ui.battery, ui.liveUntilMs) }
 
         item {
             Button(
-                onClick = { if (ui.jornadaAtiva) aoEncerrar() else aoIniciar() },
+                onClick = { if (ui.shiftActive) onEnd() else onStart() },
                 modifier = Modifier.fillMaxWidth(),
             ) {
-                Text(if (ui.jornadaAtiva) "End shift" else "Start shift")
+                Text(if (ui.shiftActive) "End shift" else "Start shift")
             }
         }
 
@@ -201,24 +201,24 @@ private fun TelaJornada(
             Text(
                 "Forced events (debug) — real ones come from geofence/activity/battery",
                 style = MaterialTheme.typography.titleSmall,
-                color = CorTextoSuave,
+                color = ColorMutedText,
             )
         }
         item {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    BotaoDebug("Live 90s", Modifier.weight(1f), ui.jornadaAtiva) {
+                    DebugButton("Live 90s", Modifier.weight(1f), ui.shiftActive) {
                         // TODO(phase 2): live mode arrives via dashboard push, not a button
-                        aoEventoDebug(TrackingForegroundService.ACAO_EVENTO_AO_VIVO)
+                        onDebugEvent(TrackingForegroundService.ACTION_LIVE_EVENT)
                     }
                     Spacer(Modifier.weight(1f))
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    BotaoDebug("Arrived (debug)", Modifier.weight(1f), ui.jornadaAtiva) {
-                        aoEventoDebug(TrackingForegroundService.ACAO_EVENTO_CHEGOU)
+                    DebugButton("Arrived (debug)", Modifier.weight(1f), ui.shiftActive) {
+                        onDebugEvent(TrackingForegroundService.ACTION_ARRIVED_EVENT)
                     }
-                    BotaoDebug("Left (debug)", Modifier.weight(1f), ui.jornadaAtiva) {
-                        aoEventoDebug(TrackingForegroundService.ACAO_EVENTO_SAIU)
+                    DebugButton("Departed (debug)", Modifier.weight(1f), ui.shiftActive) {
+                        onDebugEvent(TrackingForegroundService.ACTION_DEPARTED_EVENT)
                     }
                 }
             }
@@ -227,19 +227,19 @@ private fun TelaJornada(
         item {
             Text("Today's stops", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
         }
-        items(paradas) { parada ->
-            CardParada(
-                parada = parada,
-                onCheguei = {
-                    paradas = paradas.map {
-                        if (it.ordem == parada.ordem && it.status == "pendente") it.copy(status = "chegou") else it
+        items(stops) { stop ->
+            StopCard(
+                stop = stop,
+                onArrived = {
+                    stops = stops.map {
+                        if (it.sequence == stop.sequence && it.status == "pending") it.copy(status = "arrived") else it
                     }
                     // same event that geofence fires automatically (100 m radius)
-                    aoEventoDebug(TrackingForegroundService.ACAO_EVENTO_CHEGOU)
+                    onDebugEvent(TrackingForegroundService.ACTION_ARRIVED_EVENT)
                 },
-                onEntregue = {
-                    paradas = paradas.map {
-                        if (it.ordem == parada.ordem && it.status == "chegou") it.copy(status = "entregue") else it
+                onDelivered = {
+                    stops = stops.map {
+                        if (it.sequence == stop.sequence && it.status == "arrived") it.copy(status = "delivered") else it
                     }
                 },
             )
@@ -253,16 +253,16 @@ private fun TelaJornada(
                 Text(
                     "No events applied — tap \"Start shift\".",
                     style = MaterialTheme.typography.bodySmall,
-                    color = CorTextoSuave,
+                    color = ColorMutedText,
                 )
             }
         } else {
-            items(ui.log) { linha ->
+            items(ui.log) { line ->
                 Text(
-                    linha,
+                    line,
                     fontFamily = FontFamily.Monospace,
                     fontSize = 12.sp,
-                    color = CorTextoSuave,
+                    color = ColorMutedText,
                 )
             }
         }
@@ -272,18 +272,18 @@ private fun TelaJornada(
 // ---- components ----
 
 @Composable
-private fun CabecalhoJornada(
-    estado: TrackingState,
-    emReserva: Boolean,
-    pontosNaFila: Int,
-    bateria: Float?,
-    aoVivoAteMs: Long,
+private fun ShiftHeader(
+    state: TrackingState,
+    inReserve: Boolean,
+    pointsInQueue: Int,
+    battery: Float?,
+    liveUntilMs: Long,
 ) {
-    val config = TRACKING_CONFIGS[estado]
-    val descricaoGps = config
+    val config = TRACKING_CONFIGS[state]
+    val gpsDescription = config
         ?.let { c ->
             "GPS on · 1 point/${c.timeIntervalS}s · ${c.accuracy}" +
-                if (c.uploadImediato) " · immediate upload" else ""
+                if (c.immediateUpload) " · immediate upload" else ""
         }
         ?: "GPS off · geofence handles arrival"
 
@@ -294,32 +294,32 @@ private fun CabecalhoJornada(
             fontWeight = FontWeight.Bold,
         )
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            Surface(color = corDoEstado(estado), shape = RoundedCornerShape(6.dp)) {
+            Surface(color = stateColor(state), shape = RoundedCornerShape(6.dp)) {
                 Text(
-                    nomeEstado(estado),
+                    stateName(state),
                     modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
                     color = Color(0xFF0B0E11),
                     fontWeight = FontWeight.Bold,
                     fontSize = 13.sp,
                 )
             }
-            val bateriaPct = bateria?.let { (it * 100).roundToInt() }?.toString() ?: "--"
+            val batteryPct = battery?.let { (it * 100).roundToInt() }?.toString() ?: "--"
             Text(
-                "Battery $bateriaPct%" + if (emReserva) " · reserve" else "",
+                "Battery $batteryPct%" + if (inReserve) " · reserve" else "",
                 style = MaterialTheme.typography.bodySmall,
-                color = if (emReserva) CorReserva else CorTextoSuave,
+                color = if (inReserve) ColorReserve else ColorMutedText,
             )
-            if (aoVivoAteMs > 0 && estado == TrackingState.AO_VIVO) {
+            if (liveUntilMs > 0 && state == TrackingState.LIVE) {
                 Text(
-                    "until ${horaDe(aoVivoAteMs)}",
+                    "until ${formatTime(liveUntilMs)}",
                     style = MaterialTheme.typography.bodySmall,
-                    color = CorAoVivo,
+                    color = ColorLive,
                 )
             }
         }
-        Text(descricaoGps, style = MaterialTheme.typography.bodySmall, color = CorTextoSuave)
+        Text(gpsDescription, style = MaterialTheme.typography.bodySmall, color = ColorMutedText)
         Text(
-            "$pontosNaFila points in queue",
+            "$pointsInQueue points in queue",
             style = MaterialTheme.typography.bodyMedium,
             fontWeight = FontWeight.SemiBold,
         )
@@ -327,14 +327,14 @@ private fun CabecalhoJornada(
 }
 
 @Composable
-private fun BotaoDebug(texto: String, modifier: Modifier = Modifier, habilitado: Boolean, onClick: () -> Unit) {
-    OutlinedButton(onClick = onClick, modifier = modifier, enabled = habilitado) {
-        Text(texto, maxLines = 1)
+private fun DebugButton(text: String, modifier: Modifier = Modifier, enabled: Boolean, onClick: () -> Unit) {
+    OutlinedButton(onClick = onClick, modifier = modifier, enabled = enabled) {
+        Text(text, maxLines = 1)
     }
 }
 
 @Composable
-private fun CardParada(parada: ParadaMock, onCheguei: () -> Unit, onEntregue: () -> Unit) {
+private fun StopCard(stop: MockStop, onArrived: () -> Unit, onDelivered: () -> Unit) {
     Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
         Row(
             modifier = Modifier
@@ -346,19 +346,19 @@ private fun CardParada(parada: ParadaMock, onCheguei: () -> Unit, onEntregue: ()
                 modifier = Modifier.weight(1f),
                 verticalArrangement = Arrangement.spacedBy(2.dp),
             ) {
-                Text("#${parada.ordem} · ${parada.cliente}", fontWeight = FontWeight.SemiBold)
-                Text(parada.endereco, style = MaterialTheme.typography.bodySmall, color = CorTextoSuave)
+                Text("#${stop.sequence} · ${stop.customer}", fontWeight = FontWeight.SemiBold)
+                Text(stop.address, style = MaterialTheme.typography.bodySmall, color = ColorMutedText)
                 Text(
-                    "ETA ${parada.etaMin} min · ${parada.status}",
+                    "ETA ${stop.etaMin} min · ${stop.status}",
                     style = MaterialTheme.typography.bodySmall,
-                    color = if (parada.status == "entregue") CorAoVivo else CorTextoSuave,
+                    color = if (stop.status == "delivered") ColorLive else ColorMutedText,
                 )
             }
             Spacer(Modifier.width(10.dp))
-            when (parada.status) {
-                "pendente" -> Button(onClick = onCheguei) { Text("Arrived") }
-                "chegou" -> Button(onClick = onEntregue) { Text("Delivered") }
-                else -> Text("✓", color = CorAoVivo, fontWeight = FontWeight.Bold, fontSize = 18.sp)
+            when (stop.status) {
+                "pending" -> Button(onClick = onArrived) { Text("Arrived") }
+                "arrived" -> Button(onClick = onDelivered) { Text("Delivered") }
+                else -> Text("✓", color = ColorLive, fontWeight = FontWeight.Bold, fontSize = 18.sp)
             }
         }
     }
@@ -366,20 +366,20 @@ private fun CardParada(parada: ParadaMock, onCheguei: () -> Unit, onEntregue: ()
 
 // ---- helpers ----
 
-private fun corDoEstado(estado: TrackingState): Color = when (estado) {
-    TrackingState.PARADO -> CorParado
-    TrackingState.EM_MOVIMENTO -> CorEmMovimento
-    TrackingState.AO_VIVO -> CorAoVivo
-    TrackingState.RESERVA -> CorReserva
+private fun stateColor(state: TrackingState): Color = when (state) {
+    TrackingState.STOPPED -> ColorStopped
+    TrackingState.MOVING -> ColorMoving
+    TrackingState.LIVE -> ColorLive
+    TrackingState.RESERVE -> ColorReserve
 }
 
-private fun nomeEstado(estado: TrackingState): String = when (estado) {
-    TrackingState.PARADO -> "STOPPED"
-    TrackingState.EM_MOVIMENTO -> "MOVING"
-    TrackingState.AO_VIVO -> "LIVE"
-    TrackingState.RESERVA -> "RESERVE"
+private fun stateName(state: TrackingState): String = when (state) {
+    TrackingState.STOPPED -> "STOPPED"
+    TrackingState.MOVING -> "MOVING"
+    TrackingState.LIVE -> "LIVE"
+    TrackingState.RESERVE -> "RESERVE"
 }
 
-private val formatoHora = DateTimeFormatter.ofPattern("HH:mm:ss").withZone(ZoneId.systemDefault())
+private val timeFormat = DateTimeFormatter.ofPattern("HH:mm:ss").withZone(ZoneId.systemDefault())
 
-private fun horaDe(epochMs: Long): String = formatoHora.format(Instant.ofEpochMilli(epochMs))
+private fun formatTime(epochMs: Long): String = timeFormat.format(Instant.ofEpochMilli(epochMs))

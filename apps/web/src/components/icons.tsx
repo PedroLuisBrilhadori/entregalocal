@@ -28,7 +28,7 @@ export function IconDashboard({ className }: IconProps) {
   );
 }
 
-export function IconPedidos({ className }: IconProps) {
+export function IconOrders({ className }: IconProps) {
   return (
     <svg {...base(className)}>
       <rect x="8" y="2" width="8" height="4" rx="1" />
@@ -39,7 +39,7 @@ export function IconPedidos({ className }: IconProps) {
   );
 }
 
-export function IconRotas({ className }: IconProps) {
+export function IconRoutes({ className }: IconProps) {
   return (
     <svg {...base(className)}>
       <circle cx="6" cy="19" r="3" />
@@ -49,7 +49,7 @@ export function IconRotas({ className }: IconProps) {
   );
 }
 
-export function IconEntregadores({ className }: IconProps) {
+export function IconCouriers({ className }: IconProps) {
   return (
     <svg {...base(className)}>
       <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
@@ -166,7 +166,7 @@ export function IconCamera({ className }: IconProps) {
 }
 
 /** Sun — "My day", driver home. */
-export function IconSol({ className }: IconProps) {
+export function IconSun({ className }: IconProps) {
   return (
     <svg {...base(className)}>
       <circle cx="12" cy="12" r="4" />

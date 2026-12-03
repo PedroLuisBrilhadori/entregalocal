@@ -2,7 +2,7 @@ import 'reflect-metadata';
 import { DataSource } from 'typeorm';
 import * as dotenv from 'dotenv';
 
-// CLI de migrations (tsx node_modules/typeorm/cli.js -d src/data-source.ts)
+// Migrations CLI (tsx node_modules/typeorm/cli.js -d src/data-source.ts)
 dotenv.config();
 
 export default new DataSource({

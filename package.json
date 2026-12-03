@@ -2,7 +2,7 @@
   "name": "entregalocal",
   "version": "0.1.0",
   "private": true,
-  "description": "Plataforma de entregas locais (piloto Cravinhos/SP)",
+  "description": "Local delivery platform (Cravinhos/SP pilot)",
   "scripts": {
     "docker:up": "docker compose -f infra/docker-compose.yml up -d",
     "docker:down": "docker compose -f infra/docker-compose.yml down",

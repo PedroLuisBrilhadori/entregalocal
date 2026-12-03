@@ -1,15 +1,15 @@
 import { IsEmail, IsString, MaxLength, MinLength } from 'class-validator';
 
-export class RegistroDto {
+export class RegisterDto {
   /** STORE name (becomes the company) */
   @IsString()
   @MaxLength(120)
-  empresaNome!: string;
+  companyName!: string;
 
   /** person's name (owner/operator) */
   @IsString()
   @MaxLength(120)
-  nome!: string;
+  name!: string;
 
   @IsEmail()
   @MaxLength(160)
@@ -18,7 +18,7 @@ export class RegistroDto {
   @IsString()
   @MinLength(8)
   @MaxLength(72)
-  senha!: string;
+  password!: string;
 }
 
 export class LoginDto {
@@ -29,11 +29,11 @@ export class LoginDto {
   @IsString()
   @MinLength(8)
   @MaxLength(72)
-  senha!: string;
+  password!: string;
 }
 
-export interface SessaoDto {
+export interface SessionDto {
   token: string;
-  usuario: { id: string; nome: string; email: string };
-  empresa: { id: string; nome: string; slug: string };
+  user: { id: string; name: string; email: string };
+  company: { id: string; name: string; slug: string };
 }

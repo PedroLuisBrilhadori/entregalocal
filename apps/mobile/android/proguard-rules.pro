@@ -1,5 +1,5 @@
-# Regras R8/ProGuard do app motoboy.
+# R8/ProGuard rules for the courier app.
 #
-# Vazio por enquanto: minify está desligado no buildType release (esqueleto).
-# Ao ligar, adicionar keep rules para os @Serializable de :shared
-# (kotlinx-serialization) antes de fechar a 0.1.0.
+# Empty for now: minify is disabled in the release buildType (skeleton).
+# When enabling it, add keep rules for @Serializable classes from :shared
+# (kotlinx-serialization) before shipping 0.1.0.

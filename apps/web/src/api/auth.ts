@@ -6,30 +6,30 @@ import { useEffect, useSyncExternalStore } from 'react';
 //   GET  {API_URL}/auth/sso/callback  → backend exchanges code, creates store +
 //                                       user on 1st login, issues JWT and
 //                                       redirects to {WEB_URL}/auth-callback?token=<jwt>
-//                                       (error: /auth-callback?erro=<message>)
-//   GET  /auth/me (Bearer)            → { usuario, empresa }
+//                                       (error: /auth-callback?error=<message>)
+//   GET  /auth/me (Bearer)            → { token, user, company }
 //
 // Purpose-built self-contained module: client.ts imports getters
-// `tokenAtual`/`empresaAtiva` from here; if this file imported `request` from
+// `currentToken`/`activeCompany` from here; if this file imported `request` from
 // client, we'd have a module cycle. The HTTP helper is small and lives here.
 // ---------------------------------------------------------------------------
 
-export interface Usuario {
+export interface User {
   id: string;
-  nome: string;
+  name: string;
   email: string;
 }
 
-export interface Empresa {
+export interface Company {
   id: string;
-  nome: string;
+  name: string;
   slug: string;
 }
 
-/** `{ usuario, empresa }` — persisted in `el_me`. */
-export interface SessaoMe {
-  usuario: Usuario;
-  empresa: Empresa;
+/** `{ user, company }` — persisted in `el_me`. */
+export interface SessionMe {
+  user: User;
+  company: Company;
 }
 
 const KEY_TOKEN = 'el_token';
@@ -61,93 +61,93 @@ export class ApiError extends Error {
 // making use with useSyncExternalStore safe.
 // ---------------------------------------------------------------------------
 
-interface Sessao extends SessaoMe {
+interface Session extends SessionMe {
   token: string;
 }
 
-function lerMe(): SessaoMe | null {
+function readMe(): SessionMe | null {
   try {
-    const bruto = localStorage.getItem(KEY_ME);
-    if (!bruto) return null;
-    const me = JSON.parse(bruto) as SessaoMe;
-    return me.usuario && me.empresa ? me : null;
+    const raw = localStorage.getItem(KEY_ME);
+    if (!raw) return null;
+    const me = JSON.parse(raw) as SessionMe;
+    return me.user && me.company ? me : null;
   } catch {
     return null; // Corrupted JSON → session invalid
   }
 }
 
-let sessaoAtual: Sessao | null = (() => {
+let currentSession: Session | null = (() => {
   const token = localStorage.getItem(KEY_TOKEN);
-  const me = lerMe();
+  const me = readMe();
   // token without me = half session: stays null here (demo mode) and is
-  // validated with GET /auth/me on app load (useValidarSessaoNaCarga).
+  // validated with GET /auth/me on app load (useValidateSessionOnLoad).
   return token && me ? { token, ...me } : null;
 })();
 
-const ouvintes = new Set<() => void>();
+const listeners = new Set<() => void>();
 
-function notificar(): void {
-  for (const o of ouvintes) o();
+function notify(): void {
+  for (const listener of listeners) listener();
 }
 
-function inscrever(onChange: () => void): () => void {
-  ouvintes.add(onChange);
+function subscribe(onChange: () => void): () => void {
+  listeners.add(onChange);
   return () => {
-    ouvintes.delete(onChange);
+    listeners.delete(onChange);
   };
 }
 
-function snapshot(): Sessao | null {
-  return sessaoAtual;
+function snapshot(): Session | null {
+  return currentSession;
 }
 
 /** Persists session (SSO token validated by me() in callback, or me()
  *  confirmed on app load). */
-export function salvarSessao(token: string, me: SessaoMe): void {
+export function saveSession(token: string, me: SessionMe): void {
   localStorage.setItem(KEY_TOKEN, token);
-  localStorage.setItem(KEY_ME, JSON.stringify(me));
-  sessaoAtual = { token, ...me };
-  notificar();
+  localStorage.setItem(KEY_ME, JSON.stringify({ user: me.user, company: me.company }));
+  currentSession = { token, user: me.user, company: me.company };
+  notify();
 }
 
 /** Clears session (storage + memory) and returns to demo mode. */
-export function sair(): void {
+export function logout(): void {
   localStorage.removeItem(KEY_TOKEN);
   localStorage.removeItem(KEY_ME);
-  sessaoAtual = null;
-  notificar();
+  currentSession = null;
+  notify();
 }
 
 /** Session token, read at call time (client.ts injects in header). */
-export function tokenAtual(): string | null {
-  return sessaoAtual?.token ?? null;
+export function currentToken(): string | null {
+  return currentSession?.token ?? null;
 }
 
 /** ID of logged-in session company, or null in demo mode (client completes
- *  with EMPRESA_DEMO_ID). Queried at call time, never at module load —
+ *  with DEMO_COMPANY_ID). Queried at call time, never at module load —
  *  session can change at any time during tab lifetime. */
-export function empresaAtiva(): string | null {
-  return sessaoAtual?.empresa.id ?? null;
+export function activeCompany(): string | null {
+  return currentSession?.company.id ?? null;
 }
 
-export interface SessaoHook {
-  usuario: Usuario | null;
-  empresa: Empresa | null;
+export interface SessionHook {
+  user: User | null;
+  company: Company | null;
   token: string | null;
-  logado: boolean;
-  sair: () => void;
+  loggedIn: boolean;
+  logout: () => void;
 }
 
 /** Reactive session: components using this hook re-render on login/logout
  *  (and queryKeys depending on company update together). */
-export function useSessao(): SessaoHook {
-  const s = useSyncExternalStore(inscrever, snapshot, snapshot);
+export function useSession(): SessionHook {
+  const s = useSyncExternalStore(subscribe, snapshot, snapshot);
   return {
-    usuario: s?.usuario ?? null,
-    empresa: s?.empresa ?? null,
+    user: s?.user ?? null,
+    company: s?.company ?? null,
     token: s?.token ?? null,
-    logado: s !== null,
-    sair,
+    loggedIn: s !== null,
+    logout,
   };
 }
 
@@ -162,7 +162,7 @@ async function requestAuth<T>(
   tokenOverride?: string,
 ): Promise<T> {
   let res: Response;
-  const token = tokenOverride ?? tokenAtual();
+  const token = tokenOverride ?? currentToken();
   try {
     res = await fetch(`${API_URL}${path}`, {
       ...init,
@@ -180,24 +180,24 @@ async function requestAuth<T>(
   }
 
   if (!res.ok) {
-    let detalhe = `${res.status} ${res.statusText}`;
+    let detail = `${res.status} ${res.statusText}`;
     try {
       const body = (await res.json()) as { message?: unknown };
-      if (typeof body.message === 'string') detalhe = body.message;
+      if (typeof body.message === 'string') detail = body.message;
     } catch {
       // Non-JSON body — keep status as detail
     }
-    throw new ApiError(detalhe, res.status);
+    throw new ApiError(detail, res.status);
   }
 
   return (await res.json()) as T;
 }
 
-/** GET /auth/me — validates token and returns `{ usuario, empresa }`. With
+/** GET /auth/me — validates token and returns `{ token, user, company }`. With
  *  `tokenOverride`, validates a token that just arrived (SSO callback, not
  *  yet saved in session); without argument, uses session token. */
-export function me(tokenOverride?: string): Promise<SessaoMe> {
-  return requestAuth<SessaoMe>('/auth/me', undefined, tokenOverride);
+export function me(tokenOverride?: string): Promise<(SessionMe & { token: string }) | null> {
+  return requestAuth<(SessionMe & { token: string }) | null>('/auth/me', undefined, tokenOverride);
 }
 
 /**
@@ -206,24 +206,24 @@ export function me(tokenOverride?: string): Promise<SessaoMe> {
  * in demo mode. API offline → keeps token (retries on next load; meanwhile,
  * demo mode).
  */
-export function useValidarSessaoNaCarga(): void {
+export function useValidateSessionOnLoad(): void {
   useEffect(() => {
     const token = localStorage.getItem(KEY_TOKEN);
-    if (!token || sessaoAtual !== null) return;
+    if (!token || currentSession !== null) return;
 
-    let vivo = true;
+    let alive = true;
     me()
       .then((res) => {
-        if (vivo) salvarSessao(token, res);
+        if (alive && res) saveSession(token, res);
       })
-      .catch((erro: unknown) => {
-        if (erro instanceof ApiError && erro.status === 401) {
+      .catch((error: unknown) => {
+        if (error instanceof ApiError && error.status === 401) {
           localStorage.removeItem(KEY_TOKEN);
           localStorage.removeItem(KEY_ME);
         }
       });
     return () => {
-      vivo = false;
+      alive = false;
     };
   }, []);
 }

@@ -2,24 +2,24 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { Component, lazy, Suspense, type ErrorInfo, type ReactNode } from 'react';
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router';
 import { Layout } from './components/Layout';
-import { useValidarSessaoNaCarga } from './api/auth';
-import { useLayoutMotorista } from './hooks/useModo';
+import { useValidateSessionOnLoad } from './api/auth';
+import { useDriverLayout } from './hooks/useMode';
 import { AuthCallbackPage } from './pages/AuthCallbackPage';
+import { CouriersPage } from './pages/CouriersPage';
 import { DashboardPage } from './pages/DashboardPage';
-import { EntregadoresPage } from './pages/EntregadoresPage';
 import { LoginPage } from './pages/LoginPage';
-import { MeuDiaPage } from './pages/MeuDiaPage';
-import { PedidosPage } from './pages/PedidosPage';
+import { MyDayPage } from './pages/MyDayPage';
+import { OrdersPage } from './pages/OrdersPage';
 
 /**
  * An unexpected status badge crashed the entire app once (black screen on /routes).
  * Defensive boundary: degrade with a message, not a dead page.
  */
-class ErrorBoundary extends Component<{ children: ReactNode }, { erro: Error | null }> {
-  state = { erro: null as Error | null };
+class ErrorBoundary extends Component<{ children: ReactNode }, { error: Error | null }> {
+  state = { error: null as Error | null };
 
-  static getDerivedStateFromError(erro: Error) {
-    return { erro };
+  static getDerivedStateFromError(error: Error) {
+    return { error };
   }
 
   componentDidCatch(_: Error, info: ErrorInfo) {
@@ -27,7 +27,7 @@ class ErrorBoundary extends Component<{ children: ReactNode }, { erro: Error | n
   }
 
   render() {
-    if (this.state.erro) {
+    if (this.state.error) {
       return (
         <div className="flex h-screen flex-col items-center justify-center gap-3 bg-slate-50 p-6 text-center">
           <p className="text-lg font-semibold text-slate-900">Something went wrong on this screen</p>
@@ -50,21 +50,21 @@ class ErrorBoundary extends Component<{ children: ReactNode }, { erro: Error | n
 }
 
 // MapLibre is heavy (~1MB) — only loads when opening /routes.
-const RotasPage = lazy(() =>
-  import('./pages/RotasPage').then((m) => ({ default: m.RotasPage })),
+const RoutesPage = lazy(() =>
+  import('./pages/RoutesPage').then((m) => ({ default: m.RoutesPage })),
 );
 
 // End customer public page (WhatsApp link) — also loads MapLibre;
 // lazy so it doesn't weigh down the initial dashboard bundle.
-const AcompanharPage = lazy(() =>
-  import('./pages/AcompanharPage').then((m) => ({ default: m.AcompanharPage })),
+const TrackOrderPage = lazy(() =>
+  import('./pages/TrackOrderPage').then((m) => ({ default: m.TrackOrderPage })),
 );
 
 /** Index route: same URL, two products — 'driver' account opens "My day"
  *  (photo capture + own route), 'store' account opens management dashboard.
  *  Undefined mode (demo/offline) = store, which is what always existed. */
-function InicioPage() {
-  return useLayoutMotorista() ? <MeuDiaPage /> : <DashboardPage />;
+function HomePage() {
+  return useDriverLayout() ? <MyDayPage /> : <DashboardPage />;
 }
 
 const queryClient = new QueryClient({
@@ -80,57 +80,58 @@ const queryClient = new QueryClient({
 export default function App() {
   // token without me on load (half session) → validates with GET /auth/me;
   // 401 clears storage silently and continues in demo mode.
-  useValidarSessaoNaCarga();
+  useValidateSessionOnLoad();
 
   return (
     <QueryClientProvider client={queryClient}>
       <ErrorBoundary>
         <BrowserRouter>
           <Routes>
-          <Route path="/login" element={<LoginPage />} />
+            <Route path="/login" element={<LoginPage />} />
 
-          {/* End of SSO flow — API backend redirects here with
-              ?token=<jwt> (or ?erro=). Outside Layout: standalone screen. */}
-          <Route path="/auth-callback" element={<AuthCallbackPage />} />
+            {/* End of SSO flow — API backend redirects here with
+                ?token=<jwt> (or ?error=). Outside Layout: standalone screen. */}
+            <Route path="/auth-callback" element={<AuthCallbackPage />} />
 
-          {/* End customer public tracking — OUTSIDE Dashboard Layout:
-              no sidebar/topbar/login, mobile-first standalone page
-              (whoever opens is on mobile, coming from a link). */}
-          <Route
-            path="/acompanhar/:pedidoId"
-            element={
-              <Suspense
-                fallback={
-                  <div className="flex h-screen items-center justify-center text-sm text-slate-400">
-                    Loading...
-                  </div>
-                }
-              >
-                <AcompanharPage />
-              </Suspense>
-            }
-          />
-
-          <Route element={<Layout />}>
-            <Route index element={<InicioPage />} />
-            <Route path="pedidos" element={<PedidosPage />} />
+            {/* End customer public tracking — OUTSIDE Dashboard Layout:
+                no sidebar/topbar/login, mobile-first standalone page
+                (whoever opens is on mobile, coming from a link). */}
             <Route
-              path="rotas"
+              path="/track/:orderId"
               element={
                 <Suspense
                   fallback={
-                    <div className="flex h-64 items-center justify-center text-sm text-slate-400">
-                      Loading map...
+                    <div className="flex h-screen items-center justify-center text-sm text-slate-400">
+                      Loading...
                     </div>
                   }
                 >
-                  <RotasPage />
+                  <TrackOrderPage />
                 </Suspense>
               }
             />
-            <Route path="entregadores" element={<EntregadoresPage />} />
-          </Route>
-          <Route path="*" element={<Navigate to="/" replace />} />
+
+            <Route element={<Layout />}>
+              <Route index element={<HomePage />} />
+              <Route path="my-day" element={<MyDayPage />} />
+              <Route path="orders" element={<OrdersPage />} />
+              <Route
+                path="routes"
+                element={
+                  <Suspense
+                    fallback={
+                      <div className="flex h-64 items-center justify-center text-sm text-slate-400">
+                        Loading map...
+                      </div>
+                    }
+                  >
+                    <RoutesPage />
+                  </Suspense>
+                }
+              />
+              <Route path="couriers" element={<CouriersPage />} />
+            </Route>
+            <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>
         </BrowserRouter>
       </ErrorBoundary>

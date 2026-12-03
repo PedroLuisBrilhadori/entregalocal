@@ -2,11 +2,11 @@ import { useEffect, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router';
 import { useQueryClient } from '@tanstack/react-query';
 import { IconLogo } from '../components/icons';
-import { me, salvarSessao } from '../api/auth';
+import { me, saveSession } from '../api/auth';
 
 /**
  * End of SSO flow: backend redirects here with `?token=<jwt>` (success)
- * or `?erro=<message>`. With token: validates with GET /auth/me (token not yet
+ * or `?error=<message>`. With token: validates with GET /auth/me (token not yet
  * saved — hence `me(token)` sends it in header), saves session,
  * clears URL query and goes to dashboard. Any issue becomes error card
  * with "try again" back to /login.
@@ -17,30 +17,34 @@ export function AuthCallbackPage() {
   const [params] = useSearchParams();
 
   const token = params.get('token');
-  const erroParam = params.get('erro');
+  const errorParam = params.get('error');
 
-  // Without token it directly enters error state (callback without ?erro, direct
+  // Without token it directly enters error state (callback without ?error, direct
   // visit to URL) — effect below only runs happy path.
-  const [erro, setErro] = useState<string | null>(
-    token ? null : (erroParam ?? 'Session not provided upon login return.'),
+  const [error, setError] = useState<string | null>(
+    token ? null : (errorParam ?? 'Session not provided upon login return.'),
   );
 
   useEffect(() => {
     if (!token) return;
-    let vivo = true;
+    let alive = true;
     me(token)
       .then((res) => {
-        if (!vivo) return;
-        salvarSessao(token, res);
+        if (!alive) return;
+        if (!res) {
+          setError('Could not confirm login.');
+          return;
+        }
+        saveSession(token, res);
         queryClient.clear(); // demo mode cache is not valid for new session
         navigate('/', { replace: true }); // replace: token leaves history
       })
       .catch((err: unknown) => {
-        if (!vivo) return;
-        setErro(err instanceof Error ? err.message : 'Could not confirm login.');
+        if (!alive) return;
+        setError(err instanceof Error ? err.message : 'Could not confirm login.');
       });
     return () => {
-      vivo = false;
+      alive = false;
     };
   }, [token, navigate, queryClient]);
 
@@ -60,10 +64,10 @@ export function AuthCallbackPage() {
         </div>
 
         <div className="rounded-2xl bg-white p-6 shadow-xl">
-          {erro ? (
+          {error ? (
             <>
               <p className="rounded-lg bg-rose-50 px-3 py-2 text-sm text-rose-700 ring-1 ring-inset ring-rose-500/30">
-                {erro}
+                {error}
               </p>
               <button
                 type="button"

@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- A UI real é 100% Compose (MaterialTheme dark no MainActivity); este
-         tema só veste o processo no cold start, antes do Compose assumir. -->
+    <!-- The real UI is 100% Compose (dark MaterialTheme in MainActivity); this
+         theme only styles the process during cold start, before Compose takes over. -->
     <style name="Theme.Entregalocal" parent="android:Theme.Material.Light.NoActionBar" />
 </resources>

@@ -1,6 +1,6 @@
 # ROADMAP
 
-Planned work for entregalocal, mined from `docs/concepcao.md` (roadmap +
+Planned work for entregalocal, mined from `docs/architecture-concept.md` (roadmap +
 decision log), module READMEs, and open TODOs in the docs. Checked items
 are already done; everything else is genuinely open.
 
@@ -9,7 +9,7 @@ are already done; everything else is genuinely open.
 Pilot-track items that are partially implemented and have a clear next step.
 
 - [ ] **Driver app: real stops from the API.** The Android journey screen
-      still feeds from mocks; wire `ApiClient.rotaHoje` + rider login
+      still feeds from mocks; wire `ApiClient.todayRoute` + rider login
       (SSO) so the app shows the actual planned route of the day.
       (~4–6h: login flow, DTO alignment, error states)
 - [ ] **Persistent telemetry queue.** Batch upload queue on Android/iOS is
@@ -22,31 +22,31 @@ Pilot-track items that are partially implemented and have a clear next step.
       tests pass, but the 2-click Authentik login in a real browser
       (login page → SSO → dashboard logged in) is still unvalidated
       (see `docs/authentik-dev.md`). (~1h)
-- [ ] **Bus-track collection runs** (`rotas/` phase 1). iOS logger app is
+- [ ] **Bus-track collection runs** (`routes/` phase 1). iOS logger app is
       ready; actual bus runs with real GPS tracks not yet recorded
-      (protocol in `rotas/docs/protocolo-coleta.md`). (~field time)
+      (protocol in `routes/docs/collection-protocol.md`). (~field time)
 
 ## Next up
 
-- [ ] **Minimum delivery report** (MVP item 6 of `docs/concepcao.md` §7):
+- [ ] **Minimum delivery report** (MVP item 6 of `docs/architecture-concept.md` §7):
       deliveries/day, km per route, average delivery time, battery spent
       per journey — dashboard consumes telemetry that already exists.
       (~6–8h: aggregation endpoint + cards on the dashboard)
-- [ ] **Per-edge time learning** (`TempoAresta`): the table is in the
+- [ ] **Per-edge time learning** (`EdgeTime`): the table is in the
       schema since day one but nothing writes/reads it yet. Start with
       global time-band factors (school rush 11:30–13:00) as multipliers
       over OSRM times, then per-edge once samples accumulate. (~8–12h)
 - [ ] **Photo capture in the mobile apps.** Batch-by-photo (OCR →
       editable drafts → confirm) shipped on the web; replicate in the
       rider app with camera + on-device OCR feeding the same
-      `/captura` pipeline. (~6–8h)
+      `/capture` pipeline. (~6–8h)
 - [ ] **Proof of delivery**: photo/geofence check-in event attached to
-      the order (`EventoEntrega`) and shown on the tracking link.
+      the order (`DeliveryEvent`) and shown on the tracking link.
       (~4–6h)
 - [ ] **Push notifications for the merchant** (order status changes,
       rider arrivals). (~4h)
-- [ ] **Billing for Routing-as-a-Service** (phase 2 of `docs/api-rotas.md`):
-      `ApiKey.usosTotal` already accumulates usage; add plans, quota
+- [ ] **Billing for Routing-as-a-Service** (phase 2 of `docs/routes-api.md`):
+      `ApiKey.totalUses` already accumulates usage; add plans, quota
       enforcement and a simple invoice report. (~8h)
 - [ ] **Expansion graph** (phase 3): regional OSM graph for
       Serrana/Sertãozinho so routes leave the Cravinhos bbox. (~4h
@@ -61,14 +61,14 @@ Pilot-track items that are partially implemented and have a clear next step.
 - [ ] **API test coverage**: 5 spec files (Held-Karp, sweep, OCR parser,
       dispatch scenarios, public tracking). Untested: auth service/guards,
       tenant-ownership guard, integrations (API-key hashing/rate limit),
-      roteirizacao service wiring. (~6–10h)
+      routing service wiring. (~6–10h)
 - [ ] **Rate limiter is in-memory** (single instance) — swap to Redis when
       more than one API instance exists. (~2h)
 - [ ] **LGPD retention job**: policy says raw location tracks are kept
       30–90 days then purged; no job implements it yet (telemetry points
       and raw tracks). (~3h)
 - [ ] **Stale docs cleanup**: `apps/web/README.md` still says login is a
-      stub (SSO shipped); `docs/concepcao.md` §5 points to a
+      stub (SSO shipped); `docs/architecture-concept.md` §5 points to a
       `apps/mobile/src/lib/tracking.ts` that no longer exists (policy
       moved to `apps/mobile/shared/.../TrackingPolicy.kt`). (~1–2h)
 - [ ] **`apps/api/package.json` says `"license": "UNLICENSED"`** while the
@@ -81,10 +81,10 @@ Pilot-track items that are partially implemented and have a clear next step.
       Git LFS or regeneration-on-demand before the repo grows. (~1h)
 - [ ] **ODbL attribution file**: map/graph/POI data derives from
       OpenStreetMap; add a NOTICE/credits file covering
-      `docs/artefatos/` and generated graphs. (~0.5h)
+      `docs/artifacts/` and generated graphs. (~0.5h)
 - [ ] **Production deploy path**: dev compose only; no Dockerfile for the
       API/web, no deploy docs. (~4h when needed)
-- [ ] **Embedded tracker prototype** (plan B, `docs/hardware-rastreador.md`):
+- [ ] **Embedded tracker prototype** (plan B, `docs/tracker-hardware.md`):
       open decisions on connectivity (2G vs offline-SD vs 4G) and
       ingestion format (batch/GPX vs MQTT). Parked unless the phone-only
       battery targets fail.

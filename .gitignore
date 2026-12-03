@@ -37,9 +37,9 @@ infra/authentik/data/
 logs/
 .~lock.*
 
-# rotas/: tracks are personal location data (privacy regulations) — kept local
-rotas/tracks/raw/
-rotas/tracks/processados/
+# routes/: tracks are personal location data (privacy regulations) — kept local
+routes/tracks/raw/
+routes/tracks/processed/
 
-# python (rotas/scripts)
+# python (routes/scripts)
 __pycache__/

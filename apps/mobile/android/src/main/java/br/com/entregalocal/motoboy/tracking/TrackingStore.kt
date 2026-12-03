@@ -2,63 +2,63 @@ package br.com.entregalocal.motoboy.tracking
 
 import android.util.Log
 import br.com.entregalocal.shared.ApiClient
-import br.com.entregalocal.shared.PontoTelemetria
+import br.com.entregalocal.shared.TelemetryPoint
 
 /**
  * In-memory telemetry point queue, thread-safe (synchronized + ArrayDeque).
  * Implements the semantics of shared's [ApiClient.PointStore]:
  *
- *  - [add]/[adicionar] — enqueues at the tail; when full, drops the OLDEST
+ *  - [add]/[enqueue] — enqueues at the tail; when full, drops the OLDEST
  *    point (with a logcat warn — in-flight uploads never lose newer points).
- *  - [take]/[espiar] — PEEK: returns the `max` oldest points WITHOUT removing them.
- *  - [clear]/[confirmar] — ACK: removes the `n` oldest points, only after a
+ *  - [take]/[peek] — PEEK: returns the `max` oldest points WITHOUT removing them.
+ *  - [clear]/[ack] — ACK: removes the `n` oldest points, only after a
  *    successful upload. This peek+ack guarantees "on failure, points stay queued".
- *  - [size]/[tamanho] — current queue length.
+ *  - [size]/[currentSize] — current queue length.
  *
  * TODO(phase 2): swap for SQLDelight (survives process kill) while keeping
  * the PointStore interface — the service won't change.
  */
 class TrackingStore : ApiClient.PointStore {
 
-    private val fila = ArrayDeque<PontoTelemetria>()
-    private val trava = Any()
+    private val queue = ArrayDeque<TelemetryPoint>()
+    private val lock = Any()
 
-    override suspend fun add(ponto: PontoTelemetria) = adicionar(ponto)
+    override suspend fun add(point: TelemetryPoint) = enqueue(point)
 
-    fun adicionar(ponto: PontoTelemetria) {
-        synchronized(trava) {
-            if (fila.size >= CAPACIDADE) {
-                val descartado = fila.removeFirst()
-                // no coordinates in logs — LGPD (concepcao §5)
-                Log.w(TAG, "queue full ($CAPACIDADE) — oldest point discarded (capturadoEm=${descartado.capturadoEm})")
+    fun enqueue(point: TelemetryPoint) {
+        synchronized(lock) {
+            if (queue.size >= CAPACITY) {
+                val discarded = queue.removeFirst()
+                // no coordinates in logs — LGPD (docs/architecture-concept.md §5)
+                Log.w(TAG, "queue full ($CAPACITY) — oldest point discarded (capturedAt=${discarded.capturedAt})")
             }
-            fila.addLast(ponto)
+            queue.addLast(point)
         }
     }
 
-    override suspend fun take(max: Int): List<PontoTelemetria> = espiar(max)
+    override suspend fun take(max: Int): List<TelemetryPoint> = peek(max)
 
     /** PEEK — oldest first, without removing from the queue. */
-    fun espiar(max: Int): List<PontoTelemetria> = synchronized(trava) {
-        if (fila.size <= max) fila.toList() else (0 until max).map { fila[it] }
+    fun peek(max: Int): List<TelemetryPoint> = synchronized(lock) {
+        if (queue.size <= max) queue.toList() else (0 until max).map { queue[it] }
     }
 
-    override suspend fun clear(n: Int) = confirmar(n)
+    override suspend fun clear(n: Int) = ack(n)
 
     /** Upload ACK — removes the `n` oldest points. */
-    fun confirmar(n: Int) {
-        synchronized(trava) {
-            repeat(n) { fila.removeFirstOrNull() }
+    fun ack(n: Int) {
+        synchronized(lock) {
+            repeat(n) { queue.removeFirstOrNull() }
         }
     }
 
-    override suspend fun size(): Int = tamanho()
+    override suspend fun size(): Int = currentSize()
 
-    fun tamanho(): Int = synchronized(trava) { fila.size }
+    fun currentSize(): Int = synchronized(lock) { queue.size }
 
     companion object {
         private const val TAG = "TrackingStore"
         /** Queue cap: ~8h route at 1 point/20s fits comfortably; beyond that, drop oldest. */
-        private const val CAPACIDADE = 1000
+        private const val CAPACITY = 1000
     }
 }

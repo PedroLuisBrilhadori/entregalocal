@@ -9,7 +9,7 @@ import com.google.android.gms.location.DetectedActivity
 /**
  * Receives ActivityRecognition updates (PendingIntent registered by
  * [TrackingForegroundService], sampled every 30 s) and translates
- * [DetectedActivity] into MovimentoDetectado(true/false) for the policy — this
+ * [DetectedActivity] into MotionDetected(true/false) for the policy — this
  * is "activity recognition first" from §5: the nearly-free accelerometer decides
  * whether GPS turns on.
  *
@@ -22,21 +22,21 @@ import com.google.android.gms.location.DetectedActivity
 class ActivityReceiver : BroadcastReceiver() {
 
     override fun onReceive(context: Context, intent: Intent) {
-        val resultado = ActivityRecognitionResult.extractResult(intent) ?: return
-        val atividade = resultado.mostProbableActivity ?: return
-        val movendo = traduzir(atividade) ?: return // null = inconclusive (TILTING etc.)
+        val result = ActivityRecognitionResult.extractResult(intent) ?: return
+        val activity = result.mostProbableActivity ?: return
+        val moving = translate(activity) ?: return // null = inconclusive (TILTING etc.)
 
-        if (!TrackingBus.state.value.jornadaAtiva) return // dead service = shift ended
+        if (!TrackingBus.state.value.shiftActive) return // dead service = shift ended
 
         context.startService(
             Intent(context, TrackingForegroundService::class.java)
-                .setAction(TrackingForegroundService.ACAO_EVENTO_MOVIMENTO)
-                .putExtra(TrackingForegroundService.EXTRA_MOVENDO, movendo),
+                .setAction(TrackingForegroundService.ACTION_MOTION_EVENT)
+                .putExtra(TrackingForegroundService.EXTRA_MOVING, moving),
         )
     }
 
-    private fun traduzir(a: DetectedActivity): Boolean? {
-        return when (a.type) {
+    private fun translate(activity: DetectedActivity): Boolean? {
+        return when (activity.type) {
             DetectedActivity.IN_VEHICLE,
             DetectedActivity.ON_BICYCLE,
             DetectedActivity.ON_FOOT,
@@ -46,23 +46,23 @@ class ActivityReceiver : BroadcastReceiver() {
 
             DetectedActivity.STILL, DetectedActivity.UNKNOWN ->
                 // "prolonged": confidence >= 75 for two consecutive readings
-                if (a.confidence >= CONFIANCA_PARADO && ++paradasSeguidas >= 2) {
-                    paradasSeguidas = 0
+                if (activity.confidence >= STILL_CONFIDENCE_THRESHOLD && ++consecutiveStillReadings >= 2) {
+                    consecutiveStillReadings = 0
                     false
                 } else {
                     null
                 }
 
             else -> null // TILTING / unknown types: keep current state
-        }.also { if (it == true) paradasSeguidas = 0 }
+        }.also { if (it == true) consecutiveStillReadings = 0 }
     }
 
     companion object {
-        const val ACAO_ACTIVITY = "br.com.entregalocal.motoboy.tracking.ACTIVITY_EVENT"
+        const val ACTION_ACTIVITY = "br.com.entregalocal.motoboy.tracking.ACTIVITY_EVENT"
 
-        private const val CONFIANCA_PARADO = 75
+        private const val STILL_CONFIDENCE_THRESHOLD = 75
 
         /** Receivers are recreated on every delivery — the counter must live in the process. */
-        private var paradasSeguidas = 0
+        private var consecutiveStillReadings = 0
     }
 }

@@ -1,11 +1,11 @@
 import type { ComponentType } from 'react';
-import { useEntregadores, usePedidos } from '../hooks/queries';
-import { MOCK_TEMPO_MEDIO_MIN, mockBaterias } from '../api/mock';
-import { ehHoje } from '../lib/format';
-import { EscolhaModo } from '../components/EscolhaModo';
+import { useCouriers, useOrders } from '../hooks/queries';
+import { DEMO_COMPANY_NAME, MOCK_AVG_TIME_MIN, mockBatteries } from '../api/mock';
+import { isToday } from '../lib/format';
+import { ModeSelector } from '../components/ModeSelector';
 import { OfflineNotice } from '../components/OfflineNotice';
-import { PedidoStatusBadge } from '../components/StatusBadge';
-import { IconBattery, IconClock, IconPackage, IconRotas } from '../components/icons';
+import { OrderStatusBadge } from '../components/StatusBadge';
+import { IconBattery, IconClock, IconPackage, IconRoutes } from '../components/icons';
 
 interface StatCardProps {
   icon: ComponentType<{ className?: string }>;
@@ -30,31 +30,31 @@ function StatCard({ icon: Icon, label, value, sub }: StatCardProps) {
 }
 
 export function DashboardPage() {
-  const { pedidos, offline } = usePedidos();
-  const { entregadores } = useEntregadores();
+  const { orders, offline } = useOrders();
+  const { couriers } = useCouriers();
 
-  const pedidosHoje = pedidos.filter((p) => ehHoje(p.createdAt));
-  const entreguesHoje = pedidosHoje.filter((p) => p.status === 'entregue').length;
-  const emRota = pedidos.filter((p) =>
-    ['atribuido', 'coletado', 'a_caminho'].includes(p.status),
+  const todayOrders = orders.filter((p) => isToday(p.createdAt));
+  const deliveredToday = todayOrders.filter((p) => p.status === 'delivered').length;
+  const inProgressOrders = orders.filter((p) =>
+    ['assigned', 'picked_up', 'in_transit'].includes(p.status),
   ).length;
-  const motoboysEmRota = entregadores.filter((e) => e.status === 'em_rota').length;
-  const bateriaMedia = Math.round(
-    mockBaterias.reduce((acc, b) => acc + b.nivelBateria, 0) / mockBaterias.length,
+  const couriersOnRoute = couriers.filter((e) => e.status === 'on_route').length;
+  const avgBattery = Math.round(
+    mockBatteries.reduce((acc, b) => acc + b.batteryLevel, 0) / mockBatteries.length,
   );
 
-  const ultimos = [...pedidos]
+  const latestOrders = [...orders]
     .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
     .slice(0, 5);
 
   return (
     <div className="space-y-6">
-      {/* 1 pergunta, 1 vez: loja × motorista — banner discreto, some ao responder */}
-      <EscolhaModo />
+      {/* 1 question, once: store × driver — discrete banner, disappears on answer */}
+      <ModeSelector />
 
       <div>
         <h1 className="text-xl font-semibold tracking-tight text-slate-900">Overview</h1>
-        <p className="text-sm text-slate-500">Summary of today at Hot Bread Bakery.</p>
+        <p className="text-sm text-slate-500">Summary of today at {DEMO_COMPANY_NAME}.</p>
       </div>
 
       <OfflineNotice show={offline} />
@@ -63,42 +63,42 @@ export function DashboardPage() {
         <StatCard
           icon={IconPackage}
           label="Deliveries today"
-          value={String(pedidosHoje.length)}
-          sub={`${entreguesHoje} delivered · ${pedidosHoje.length - entreguesHoje} pending`}
+          value={String(todayOrders.length)}
+          sub={`${deliveredToday} delivered · ${todayOrders.length - deliveredToday} pending`}
         />
         <StatCard
-          icon={IconRotas}
-          label="Couriers en route"
-          value={String(motoboysEmRota)}
-          sub={`${emRota} order${emRota === 1 ? '' : 's'} in progress`}
+          icon={IconRoutes}
+          label="Couriers on route"
+          value={String(couriersOnRoute)}
+          sub={`${inProgressOrders} order${inProgressOrders === 1 ? '' : 's'} in progress`}
         />
         <StatCard
           icon={IconClock}
           label="Average time"
-          value={`${MOCK_TEMPO_MEDIO_MIN} min`}
+          value={`${MOCK_AVG_TIME_MIN} min`}
           sub="per delivery (demo data)"
         />
         <StatCard
           icon={IconBattery}
           label="Average battery"
-          value={`${bateriaMedia}%`}
-          sub={`${entregadores.length} registered couriers`}
+          value={`${avgBattery}%`}
+          sub={`${couriers.length} registered couriers`}
         />
       </div>
 
       <div className="rounded-xl bg-white shadow-sm ring-1 ring-slate-200">
         <div className="flex items-center justify-between border-b border-slate-200 px-5 py-3.5">
           <h2 className="text-sm font-semibold text-slate-900">Recent orders</h2>
-          <span className="text-xs text-slate-500">{pedidos.length} total</span>
+          <span className="text-xs text-slate-500">{orders.length} total</span>
         </div>
         <ul className="divide-y divide-slate-100">
-          {ultimos.map((p) => (
+          {latestOrders.map((p) => (
             <li key={p.id} className="flex items-center justify-between gap-3 px-5 py-3">
               <div className="min-w-0">
-                <p className="truncate text-sm font-medium text-slate-800">{p.clienteNome}</p>
-                <p className="truncate text-xs text-slate-500">{p.enderecoTexto}</p>
+                <p className="truncate text-sm font-medium text-slate-800">{p.customerName}</p>
+                <p className="truncate text-xs text-slate-500">{p.addressText}</p>
               </div>
-              <PedidoStatusBadge status={p.status} />
+              <OrderStatusBadge status={p.status} />
             </li>
           ))}
         </ul>

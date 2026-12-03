@@ -1,8 +1,8 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { api, EMPRESA_DEMO_ID, ORIGEM_DEMO } from '../api/client';
-import { useSessao } from '../api/auth';
-import { mockEntregadores, mockPedidos, mockRotas } from '../api/mock';
-import type { CriarEntregadorDto, CriarPedidoDto, PlanejarLoteResultado } from '../api/types';
+import { api, DEMO_COMPANY_ID, DEMO_ORIGIN } from '../api/client';
+import { useSession } from '../api/auth';
+import { mockCouriers, mockOrders, mockRoutes } from '../api/mock';
+import type { CreateCourierDto, CreateOrderDto, PlanBatchResult } from '../api/types';
 
 /**
  * Reading hooks: mock `placeholderData` for instant render and explicit
@@ -18,146 +18,154 @@ import type { CriarEntregadorDto, CriarPedidoDto, PlanejarLoteResultado } from '
 
 /** Active company via reactive session hook — re-renders data hooks when
  *  session changes (login/logout), updating queryKey and calls together. */
-function useEmpresaId(): string {
-  return useSessao().empresa?.id ?? EMPRESA_DEMO_ID;
+function useCompanyId(): string {
+  return useSession().company?.id ?? DEMO_COMPANY_ID;
 }
 
-export function usePedidos() {
-  const empresaId = useEmpresaId();
-  const demo = empresaId === EMPRESA_DEMO_ID;
+export function useOrders() {
+  const companyId = useCompanyId();
+  const demo = companyId === DEMO_COMPANY_ID;
   const query = useQuery({
-    queryKey: ['pedidos', empresaId],
-    queryFn: api.pedidos.list,
-    placeholderData: demo ? mockPedidos : undefined,
+    queryKey: ['orders', companyId],
+    queryFn: api.orders.list,
+    placeholderData: demo ? mockOrders : undefined,
     retry: false,
   });
   return {
     ...query,
-    pedidos: query.data ?? (demo ? mockPedidos : []),
+    orders: query.data ?? (demo ? mockOrders : []),
     offline: query.isError,
   };
 }
 
-export function useEntregadores() {
-  const empresaId = useEmpresaId();
-  const demo = empresaId === EMPRESA_DEMO_ID;
+export function useCouriers() {
+  const companyId = useCompanyId();
+  const demo = companyId === DEMO_COMPANY_ID;
   const query = useQuery({
-    queryKey: ['entregadores', empresaId],
-    queryFn: api.entregadores.list,
-    placeholderData: demo ? mockEntregadores : undefined,
+    queryKey: ['couriers', companyId],
+    queryFn: api.couriers.list,
+    placeholderData: demo ? mockCouriers : undefined,
     retry: false,
   });
   return {
     ...query,
-    entregadores: query.data ?? (demo ? mockEntregadores : []),
+    couriers: query.data ?? (demo ? mockCouriers : []),
     offline: query.isError,
   };
 }
 
 /** Routes for a day (YYYY-MM-DD). Mock fallback is filtered by date — offline,
  *  days other than today are empty (mock only exists for "today"). */
-export function useRotas(data: string) {
-  const empresaId = useEmpresaId();
-  const demo = empresaId === EMPRESA_DEMO_ID;
-  const fallback = demo ? mockRotas.filter((r) => r.data === data) : [];
+export function useRoutes(date: string) {
+  const companyId = useCompanyId();
+  const demo = companyId === DEMO_COMPANY_ID;
+  const fallback = demo ? mockRoutes.filter((r) => r.date === date) : [];
   const query = useQuery({
-    queryKey: ['rotas', empresaId, data],
-    queryFn: () => api.rotas.list(data),
+    queryKey: ['routes', companyId, date],
+    queryFn: () => api.routes.list(date),
     placeholderData: demo ? fallback : undefined,
     retry: false,
   });
   return {
     ...query,
-    rotas: query.data ?? fallback,
+    routes: query.data ?? fallback,
     offline: query.isError,
   };
 }
 
-/** Plans 1 route (`planejar`) or a batch (`planejarLote`, 2+ drivers) and
- *  normalizes result to `PlanejarLoteResultado`. */
-export function usePlanejarRotas() {
+/** Plans 1 route (`plan`) or a batch (`planBatch`, 2+ couriers) and
+ *  normalizes result to `PlanBatchResult`. */
+export function usePlanRoutes() {
   const queryClient = useQueryClient();
-  const empresaId = useEmpresaId();
+  const companyId = useCompanyId();
   return useMutation({
     mutationFn: async ({
-      entregadorIds,
-      pedidoIds,
+      courierIds,
+      orderIds,
     }: {
-      entregadorIds: string[];
-      pedidoIds: string[];
-    }): Promise<PlanejarLoteResultado> => {
-      if (entregadorIds.length === 1) {
-        const r = await api.rotas.planejar({
-          empresaId,
-          entregadorId: entregadorIds[0],
-          pedidoIds,
-          origemLat: ORIGEM_DEMO.lat,
-          origemLon: ORIGEM_DEMO.lon,
+      courierIds: string[];
+      orderIds: string[];
+    }): Promise<PlanBatchResult> => {
+      if (courierIds.length === 1) {
+        const r = await api.routes.plan({
+          companyId,
+          courierId: courierIds[0],
+          orderIds,
+          originLat: DEMO_ORIGIN.lat,
+          originLon: DEMO_ORIGIN.lon,
         });
         return {
-          rotas: [{ entregadorId: entregadorIds[0], rotaId: r.rotaId, ordem: r.ordem, duracaoMin: r.duracaoMin }],
-          ignorados: [],
+          routes: [
+            {
+              courierId: courierIds[0],
+              routeId: r.routeId,
+              sequence: r.sequence,
+              durationMin: r.durationMin,
+            },
+          ],
+          ignored: 0,
+          strategy: r.strategy,
         };
       }
-      return api.rotas.planejarLote({
-        empresaId,
-        entregadorIds,
-        pedidoIds,
-        origemLat: ORIGEM_DEMO.lat,
-        origemLon: ORIGEM_DEMO.lon,
+      return api.routes.planBatch({
+        companyId,
+        courierIds,
+        orderIds,
+        originLat: DEMO_ORIGIN.lat,
+        originLon: DEMO_ORIGIN.lon,
       });
     },
     onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: ['rotas'] });
-      void queryClient.invalidateQueries({ queryKey: ['pedidos'] });
+      void queryClient.invalidateQueries({ queryKey: ['routes'] });
+      void queryClient.invalidateQueries({ queryKey: ['orders'] });
     },
   });
 }
 
-/** Deletes route (DELETE /rotas/:id — stop orders go back to 'criado')
+/** Deletes route (DELETE /routes/:id — stop orders go back to 'created')
  *  and refreshes routes + orders: released ones reappear in planning modal,
- *  which already filters 'criado' status. */
-export function useExcluirRota() {
+ *  which already filters 'created' status. */
+export function useDeleteRoute() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (id: string) => api.rotas.excluir(id),
+    mutationFn: (id: string) => api.routes.delete(id),
     onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: ['rotas'] });
-      void queryClient.invalidateQueries({ queryKey: ['pedidos'] });
+      void queryClient.invalidateQueries({ queryKey: ['routes'] });
+      void queryClient.invalidateQueries({ queryKey: ['orders'] });
     },
   });
 }
 
-export function useCriarPedido() {
+export function useCreateOrder() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (dto: CriarPedidoDto) => api.pedidos.create(dto),
+    mutationFn: (dto: CreateOrderDto) => api.orders.create(dto),
     onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: ['pedidos'] });
+      void queryClient.invalidateQueries({ queryKey: ['orders'] });
     },
   });
 }
 
-export function useCriarEntregador() {
+export function useCreateCourier() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (dto: CriarEntregadorDto) => api.entregadores.create(dto),
+    mutationFn: (dto: CreateCourierDto) => api.couriers.create(dto),
     onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: ['entregadores'] });
+      void queryClient.invalidateQueries({ queryKey: ['couriers'] });
     },
   });
 }
 
 /** Public tracking (end customer link): 10s polling with previous
  *  placeholderData — refetch doesn't blink page. No mock fallback:
- *  pedidoId is real (came from link), mock doesn't make sense here. */
-export function useAcompanharPedido(pedidoId: string) {
+ *  orderId is real (came from link), mock doesn't make sense here. */
+export function useTrackOrder(orderId: string) {
   return useQuery({
-    queryKey: ['publico', 'acompanhar', pedidoId],
-    queryFn: () => api.publico.acompanhar(pedidoId),
-    enabled: pedidoId !== '',
+    queryKey: ['public', 'track', orderId],
+    queryFn: () => api.public.track(orderId),
+    enabled: orderId !== '',
     refetchInterval: 10_000,
-    placeholderData: (anterior) => anterior,
+    placeholderData: (previous) => previous,
     retry: false,
   });
 }

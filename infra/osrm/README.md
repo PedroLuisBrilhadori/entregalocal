@@ -1,6 +1,6 @@
 # OSRM — Cravinhos Routing Graph
 
-Self-hosted routing (conception §4): municipal OSM extract → OSRM car profile
+Self-hosted routing (architecture concept §4): municipal OSM extract → OSRM car profile
 → `/route` and `/table` API on `:5001`.
 
 ```bash
@@ -14,7 +14,7 @@ docker compose -f infra/docker-compose.yml --profile routing up -d
 curl 'http://localhost:5001/route/v1/driving/-47.7292,-21.3403;-47.7195,-21.3490'
 ```
 
-- Municipal polygon: `docs/artefatos/poly.json` (OSM relation 297946).
+- Municipal polygon: `docs/artifacts/poly.json` (OSM relation 297946).
 - Generated data lives in `infra/osrm/data/` (gitignored — regenerable).
 - Without OSRM running, planning API falls back to euclidean distance
   (~40 km/h average) — sufficient for demo, not for production.

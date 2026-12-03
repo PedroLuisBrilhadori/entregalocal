@@ -1,0 +1,17 @@
+# Self-hosted OSRM for track map-matching (refined phase 2).
+# Start ONCE and reuse; current pipeline (ingest_track.py) does not
+# depend on this — matching is a refinement of the raw route trace.
+
+services:
+  osrm:
+    image: ghcr.io/project-osrm/osrm-backend
+    container_name: rotaslocal-osrm
+    restart: unless-stopped
+    mem_limit: 1g
+    security_opt:
+      - no-new-privileges:true
+    volumes:
+      - ./data:/data
+    command: osrm-routed --algorithm mld /data/regiao.osrm
+    ports:
+      - "127.0.0.1:6050:5000"   # local only (pipeline curl; never exposed)
